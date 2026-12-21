@@ -96,6 +96,14 @@ export interface CreateManualInvoiceInput {
   }[]
 }
 
+/** Whether an insert failed because the lease already has an invoice for the period. */
+function isDuplicatePeriodError(err: any): boolean {
+  // Drizzle wraps the D1 error, so the reason is on `cause`.
+  return `${err?.message} ${err?.cause?.message}`.includes(
+    'UNIQUE constraint failed: invoices.lease_id, invoices.period',
+  )
+}
+
 /**
  * Creates a new invoice with itemized line items within a database transaction.
  *
@@ -104,6 +112,7 @@ export interface CreateManualInvoiceInput {
  * @param input - The validated invoice creation data.
  * @returns The UUID of the newly created invoice.
  * @throws Error if the lease does not exist or does not belong to `landlordId`.
+ * @throws Error if the lease already has an invoice for the period.
  *
  * @remarks
  * Invariants:
@@ -149,18 +158,27 @@ export async function createManualInvoice(
     })
 
     // Insert Invoice
-    await client.insert(invoices).values({
-      id: invoiceId,
-      landlordId,
-      leaseId: lease.id,
-      tenantId: lease.tenantId,
-      period: input.period,
-      amount: totalAmountPaisa,
-      dueDate: input.dueDate,
-      status: 'unpaid',
-      createdAt: nowStr,
-      updatedAt: nowStr,
-    })
+    try {
+      await client.insert(invoices).values({
+        id: invoiceId,
+        landlordId,
+        leaseId: lease.id,
+        tenantId: lease.tenantId,
+        period: input.period,
+        amount: totalAmountPaisa,
+        dueDate: input.dueDate,
+        status: 'unpaid',
+        createdAt: nowStr,
+        updatedAt: nowStr,
+      })
+    } catch (err) {
+      if (isDuplicatePeriodError(err)) {
+        throw new Error(
+          `This lease already has an invoice for ${input.period}.`,
+        )
+      }
+      throw err
+    }
 
     // Insert Line Items
     if (lineItemInserts.length > 0) {

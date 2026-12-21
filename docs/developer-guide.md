@@ -170,7 +170,7 @@ The project is compiled with Vite using `@cloudflare/vite-plugin` and deployed s
   "name": "ghar-bhandaa",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry",
+  "main": "src/worker.ts",
   "d1_databases": [
     {
       "binding": "DB",
@@ -227,7 +227,7 @@ _Behind the scenes_: Executes `pnpm run build && wrangler deploy`.
 
 ---
 
-## 6. Scheduled Cron Triggers (Automated Invoicing & Reminders)
+## 6. Scheduled Cron Triggers (Automated Invoicing)
 
 ### 6.1 Schedule Specification
 
@@ -243,18 +243,24 @@ On each cron trigger execution, the worker:
 1. Iterates over all active leases where `leases.billingDay === currentDayInKathmandu`.
 2. Generates the monthly invoice for `currentPeriod` (e.g. `2026-08`) if one does not already exist (idempotency backed by unique index `(lease_id, period)`).
 3. Batches status updates for all unpaid invoices where `dueDate < todayInKathmandu`, setting status to `'overdue'`.
-4. Queues pending reminder notices in `notifications_log`.
+
+The job is `runDailyBilling` in `src/lib/billing.server.ts`, called by the `scheduled` handler in `src/worker.ts`. Rules worth knowing:
+
+- Invoices are due 7 days after they are raised and contain one line item, the monthly rent.
+- A month the landlord already invoiced by hand is skipped.
+- Billing days missed in the last 3 days are caught up on the next run.
+- A lease is never billed for a billing day before it was entered, nor on or after its end date.
+- A lease that starts after its billing day is first billed the following month. There is no proration.
+
+Reminder notices (`notifications_log`) are not implemented yet.
 
 ### 6.3 Local Simulation of Cron Triggers
 
-To test scheduled triggers locally with Wrangler:
+To run the daily job locally:
 
 ```bash
-# Start worker with test scheduled flag
-npx wrangler dev --test-scheduled
-
-# In another terminal, trigger the cron event:
-curl "http://localhost:8787/__scheduled?cron=0+1+*+*+*"
+# With `pnpm dev` running, trigger the cron event against the local database:
+curl "http://localhost:3000/cdn-cgi/handler/scheduled"
 ```
 
 ---

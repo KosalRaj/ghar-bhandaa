@@ -23,7 +23,7 @@ const FEATURES = [
   {
     icon: Calendar,
     title: 'Automated Invoicing',
-    body: 'Totals, due dates, and paid or overdue status are worked out for you on every itemized invoice.',
+    body: 'Rent invoices are raised on the billing day of each lease and marked overdue if the due date passes.',
   },
   {
     icon: Coins,
@@ -63,7 +63,7 @@ const STEPS = [
   },
   {
     title: 'Automate & Collect',
-    body: 'Raise invoices, record payments as they arrive, and see what is still outstanding.',
+    body: 'Rent invoices go out each month. Record payments as they arrive and see what is still outstanding.',
   },
 ]
 

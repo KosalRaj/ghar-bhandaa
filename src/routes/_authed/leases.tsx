@@ -387,7 +387,7 @@ function LeasesPage() {
             <DialogTitle>Create Lease Agreement</DialogTitle>
             <DialogDescription>
               Assign an available room to a tenant with custom rent, deposit,
-              and billing day.
+              and billing day. A rent invoice is raised on that day each month.
             </DialogDescription>
           </DialogHeader>
 
