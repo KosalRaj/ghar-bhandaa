@@ -68,6 +68,7 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Portal      │ `checkTenantAuth`        │ GET     │ Public               │ None           │
 │ Portal      │ `getPortalOverviewFn`    │ GET     │ tenantAuth           │ None           │
 │ Portal      │ `getPortalInvoiceFn`     │ GET     │ tenantAuth           │ None           │
+│ Portal      │ `submitTransferFn`       │ POST    │ tenantAuth           │ submitTransfer │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
 ```
 
@@ -638,6 +639,7 @@ A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which ret
 - **`acceptInviteFn`** (`token`, optional `password`): links the signed-in user, or creates a login when a password is given. The signed-in email must be the invited one.
 - **`getPortalOverviewFn`**: the tenant's invoices and payments.
 - **`getPortalInvoiceFn`** (`id`): one invoice with its charges and payments. Throws `'Invoice not found'` for anyone else's invoice.
+- **`submitTransferFn`** (`invoiceId`, `amountNpr`, `bankRef`): reports a bank transfer as `pending_verification`. Throws if it exceeds the balance left after confirmed and pending payments.
 
 `tenantAuthMiddleware` injects `tenantIds`, the tenant records linked to the login. Every portal query filters by them.
 

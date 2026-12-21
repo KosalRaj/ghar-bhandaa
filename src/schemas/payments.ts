@@ -54,3 +54,17 @@ export const cancelPaymentSchema = z.object({
   /** UUID of the payment to cancel */
   paymentId: z.string().min(1, 'Payment is required'),
 })
+
+/** Validation schema for a tenant reporting a bank transfer they have made. */
+export const submitTransferSchema = z.object({
+  /** UUID of the invoice the transfer pays */
+  invoiceId: z.string().min(1, 'Invoice is required'),
+  /** Amount sent in Nepalese Rupees (NPR) */
+  amountNpr: recordPaymentSchema.shape.amountNpr,
+  /** Reference number from the bank, which the landlord checks against their statement */
+  bankRef: z
+    .string()
+    .trim()
+    .min(1, 'Reference number is required')
+    .max(100, 'Reference number cannot exceed 100 characters'),
+})

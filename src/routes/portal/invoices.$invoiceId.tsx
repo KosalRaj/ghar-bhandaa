@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowLeft } from 'lucide-react'
 import { PageHeader, StatusBadge } from '#/components/portal/registry'
+import { SubmitTransferDialog } from '#/components/portal/SubmitTransferDialog'
 import { TenantPayments } from '#/components/portal/TenantPayments'
 import { Button } from '#/components/ui/button'
 import { Card, CardPanel, CardTitle } from '#/components/ui/card'
@@ -33,6 +34,9 @@ function InvoiceUnavailable() {
 function PortalInvoice() {
   const { invoice, lineItems, payments } = Route.useLoaderData()
   const owed = Math.max(0, invoice.amount - invoice.paid)
+  const pending = payments
+    .filter((payment) => payment.status === 'pending_verification')
+    .reduce((sum, payment) => sum + payment.amount, 0)
   const totals = [
     { label: 'Total', value: formatNpr(invoice.amount) },
     { label: 'Paid', value: formatNpr(invoice.paid) },
@@ -65,7 +69,7 @@ function PortalInvoice() {
       />
 
       <Card>
-        <CardPanel className="p-5">
+        <CardPanel className="flex flex-col gap-5 p-5">
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {totals.map(({ label, value }) => (
               <div key={label}>
@@ -74,6 +78,21 @@ function PortalInvoice() {
               </div>
             ))}
           </dl>
+          {pending > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {formatNpr(pending)} is waiting for {invoice.landlordName} to
+              confirm.
+            </p>
+          )}
+          {owed > pending && (
+            <div>
+              <SubmitTransferDialog
+                invoiceId={invoice.id}
+                landlordName={invoice.landlordName}
+                maxPaisa={owed - pending}
+              />
+            </div>
+          )}
         </CardPanel>
       </Card>
 

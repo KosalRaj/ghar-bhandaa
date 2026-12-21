@@ -1,7 +1,7 @@
 /**
  * @file Tenant Portal Access and Queries.
- * @description Invite links that connect a tenant record to a login, and the read-only invoice
- * queries behind the tenant portal.
+ * @description Invite links that connect a tenant record to a login, the invoice queries behind
+ * the tenant portal, and reporting a bank transfer.
  *
  * @remarks
  * Access is granted by invite link, not by matching email addresses: sign-up does not verify
@@ -21,6 +21,8 @@ import {
   tenantInvites,
   tenants,
 } from '#/db/schema'
+import { getCurrentDateTimeInKathmandu } from './dates'
+import { formatNpr, nprToPaisa } from './money'
 
 type D1Client = ReturnType<typeof getDB>
 
@@ -257,4 +259,59 @@ export async function getPortalInvoice(
       .orderBy(desc(payments.createdAt)),
   ])
   return { invoice: rows[0], lineItems, payments: paymentRows }
+}
+
+/**
+ * Records a bank transfer reported by a tenant, for the landlord to verify.
+ *
+ * @returns The id of the new payment.
+ * @throws Error if the invoice does not belong to one of `tenantIds`.
+ * @throws Error if the amount is more than is owed after confirmed and pending payments.
+ *
+ * @remarks
+ * The balance check is part of the insert, so submitting twice at once cannot exceed it. The
+ * invoice status does not change until the landlord approves the transfer.
+ */
+export async function submitTransfer(
+  db: D1Client,
+  tenantIds: string[],
+  input: { invoiceId: string; amountNpr: number; bankRef: string },
+): Promise<string> {
+  const isOwnInvoice = and(
+    eq(invoices.id, input.invoiceId),
+    inArray(invoices.tenantId, tenantIds),
+  )
+  // Table names are written out because Drizzle drops them in single-table selects.
+  const available = sql<number>`(invoices.amount - COALESCE((
+    SELECT SUM(p.amount) FROM payments p
+    WHERE p.invoice_id = invoices.id
+      AND p.status IN ('confirmed', 'pending_verification')
+  ), 0))`
+  const amount = nprToPaisa(input.amountNpr)
+  const id = crypto.randomUUID()
+
+  const inserted = await db
+    .insert(payments)
+    .select(
+      sql`SELECT ${id}, landlord_id, id, tenant_id, ${amount}, 'bank_transfer',
+          'pending_verification', NULL, ${input.bankRef}, NULL,
+          ${getCurrentDateTimeInKathmandu()}, NULL
+        FROM invoices
+        WHERE ${isOwnInvoice} AND ${amount} > 0 AND ${amount} <= ${available}`,
+    )
+    .returning({ id: payments.id })
+  if (inserted.length > 0) return id
+
+  const found = await db
+    .select({ available })
+    .from(invoices)
+    .where(isOwnInvoice)
+  if (found.length === 0) {
+    throw new Error('Invoice not found')
+  }
+  throw new Error(
+    found[0].available > 0
+      ? `The amount can be at most ${formatNpr(found[0].available)}, counting transfers still being checked.`
+      : 'This invoice is already covered by your payments.',
+  )
 }

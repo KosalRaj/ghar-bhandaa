@@ -9,9 +9,11 @@ import {
   it,
   vi,
 } from 'vitest'
+import { like } from 'drizzle-orm'
 import { getPlatformProxy } from 'wrangler'
 import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
+import { verifyPayment } from '../payments.server'
 import {
   acceptTenantInvite,
   createTenantInvite,
@@ -20,6 +22,7 @@ import {
   getPortalOverview,
   getTenantIds,
   removeTenantAccess,
+  submitTransfer,
 } from '../tenant-portal.server'
 
 // Runs against a real, throwaway D1 database built from the project's migrations.
@@ -230,5 +233,80 @@ describe('tenant portal queries', () => {
     const detail = await getPortalInvoice(db, ['tenant1'], 'invoice1')
     expect(detail.invoice.landlordName).toBe('Landlord 1')
     expect(JSON.stringify(detail)).not.toContain('private note')
+  })
+})
+
+// Each invoice is for 1,000 with 400 already paid, so 600 is owed.
+describe('submitTransfer', () => {
+  const transfer = (amountNpr: number, bankRef = 'REF-1') => ({
+    invoiceId: 'invoice1',
+    amountNpr,
+    bankRef,
+  })
+  const submitted = () =>
+    db
+      .select()
+      .from(schema.payments)
+      .where(like(schema.payments.bankRef, 'REF-%'))
+
+  afterEach(async () => {
+    await db
+      .delete(schema.payments)
+      .where(like(schema.payments.bankRef, 'REF-%'))
+  })
+
+  it('waits for the landlord, whose approval settles the invoice', async () => {
+    const id = await submitTransfer(db, ['tenant1'], transfer(600))
+    expect(await submitted()).toMatchObject([
+      {
+        id,
+        landlordId: 'landlord1',
+        invoiceId: 'invoice1',
+        tenantId: 'tenant1',
+        amount: 600_00,
+        method: 'bank_transfer',
+        status: 'pending_verification',
+        bankRef: 'REF-1',
+        gatewayRef: null,
+        proofObjectKey: null,
+        confirmedAt: null,
+      },
+    ])
+    const { invoice } = await getPortalInvoice(db, ['tenant1'], 'invoice1')
+    expect(invoice.paid).toBe(400_00)
+    expect(await verifyPayment(db, 'landlord1', id, 'approve')).toBe('paid')
+  })
+
+  it('counts pending transfers towards the limit, but not rejected ones', async () => {
+    const id = await submitTransfer(db, ['tenant1'], transfer(500))
+    await expect(
+      submitTransfer(db, ['tenant1'], transfer(100.01)),
+    ).rejects.toThrow(/at most NPR\s100\.00/)
+    await verifyPayment(db, 'landlord1', id, 'reject')
+    await submitTransfer(db, ['tenant1'], transfer(600, 'REF-2'))
+    await expect(submitTransfer(db, ['tenant1'], transfer(1))).rejects.toThrow(
+      'already covered',
+    )
+  })
+
+  it('accepts only one of two identical submissions', async () => {
+    const results = await Promise.allSettled([
+      submitTransfer(db, ['tenant1'], transfer(600)),
+      submitTransfer(db, ['tenant1'], transfer(600)),
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    expect(await submitted()).toHaveLength(1)
+  })
+
+  it("refuses someone else's invoice", async () => {
+    for (const tenantIds of [['tenant2'], []]) {
+      await expect(submitTransfer(db, tenantIds, transfer(1))).rejects.toThrow(
+        'Invoice not found',
+      )
+    }
+    expect(await submitted()).toEqual([])
   })
 })

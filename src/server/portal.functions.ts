@@ -13,9 +13,11 @@ import {
   getPortalInvoice,
   getPortalOverview,
   getTenantIds,
+  submitTransfer,
 } from '#/lib/tenant-portal.server'
 import { getRequestAuth } from '#/lib/request-auth.server'
 import { tenantAuthMiddleware } from '#/middleware/auth'
+import { submitTransferSchema } from '#/schemas/payments'
 
 const tokenSchema = z.string().min(1).max(200)
 
@@ -115,4 +117,12 @@ export const getPortalInvoiceFn = createServerFn({ method: 'GET' })
   .inputValidator(z.object({ id: z.string().min(1) }))
   .handler(({ data, context }) =>
     getPortalInvoice(context.db, context.tenantIds, data.id),
+  )
+
+/** Reports a bank transfer for the landlord to verify. */
+export const submitTransferFn = createServerFn({ method: 'POST' })
+  .middleware([tenantAuthMiddleware])
+  .inputValidator(submitTransferSchema)
+  .handler(({ data, context }) =>
+    submitTransfer(context.db, context.tenantIds, data),
   )
