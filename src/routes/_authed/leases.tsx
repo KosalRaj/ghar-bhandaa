@@ -5,7 +5,12 @@ import { getRooms } from '#/server/rooms.functions'
 import { getTenants } from '#/server/tenants.functions'
 import { formatNpr } from '#/lib/money'
 import { getTodayInKathmandu } from '#/lib/dates'
-import { Card, CardDescription, CardTitle } from '#/components/ui/card'
+import {
+  PageHeader,
+  RegistryFrame,
+  StatusBadge,
+  useRegistry,
+} from '#/components/portal/registry'
 import {
   Table,
   TableBody,
@@ -14,7 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
-import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -74,6 +78,11 @@ export const Route = createFileRoute('/_authed/leases')({
 function LeasesPage() {
   const { leases, rooms, tenants } = Route.useLoaderData()
   const router = useRouter()
+  const registry = useRegistry(
+    leases,
+    (l) =>
+      `${l.tenantName} ${l.tenantEmail} ${l.roomName} ${l.propertyName} ${l.status}`,
+  )
 
   // Modal / Form States
   const [showAddModal, setShowAddModal] = useState(false)
@@ -184,193 +193,32 @@ function LeasesPage() {
   }
 
   return (
-    <div className="page-wrap flex flex-col gap-8">
-      {/* Heading */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <span className="island-kicker">Contracts</span>
-          <h1 className="display-title text-3xl font-bold tracking-tight text-[var(--sea-ink)]">
-            Leases Registry
-          </h1>
-        </div>
-        <Button
-          onClick={() => {
-            resetForm()
-            setShowAddModal(true)
-          }}
-          className="self-start md:self-auto rounded-full"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Create Lease
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Leases"
+        description="Tenancy agreements, rent rates, and billing cycles."
+        action={
+          <Button
+            onClick={() => {
+              resetForm()
+              setShowAddModal(true)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            Create Lease
+          </Button>
+        }
+      />
 
-      {/* Leases Card Table */}
-      <Card className="rounded-3xl border-[var(--line)] p-6 md:p-8">
-        <div className="mb-6">
-          <CardTitle className="text-lg">Active & Historical Leases</CardTitle>
-          <CardDescription className="text-xs">
-            Manage tenancy agreements, recurring rent rates, and billing cycles.
-          </CardDescription>
-        </div>
-
-        {leases.length > 0 ? (
-          <>
-            {/* Desktop Table View */}
-            <div className="hidden md:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Tenant</TableHead>
-                    <TableHead>Room & Property</TableHead>
-                    <TableHead className="text-right">Rent</TableHead>
-                    <TableHead className="text-right">Deposit</TableHead>
-                    <TableHead className="text-center">Billing Day</TableHead>
-                    <TableHead>Period</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {leases.map((lease) => (
-                    <TableRow key={lease.id}>
-                      <TableCell className="font-semibold">
-                        {lease.tenantName}
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{lease.roomName}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {lease.propertyName}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-bold">
-                        {formatNpr(lease.rentAmount)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatNpr(lease.depositAmount)}
-                      </TableCell>
-                      <TableCell className="text-center font-semibold">
-                        Day {lease.billingDay}
-                      </TableCell>
-                      <TableCell>
-                        <div className="text-xs font-medium">
-                          Start: {lease.startDate}
-                        </div>
-                        {lease.endDate && (
-                          <div className="text-xs text-muted-foreground">
-                            End: {lease.endDate}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            lease.status === 'active' ? 'success' : 'secondary'
-                          }
-                          className="capitalize font-bold"
-                        >
-                          {lease.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {lease.status === 'active' && (
-                          <Button
-                            variant="outline"
-                            size="xs"
-                            onClick={() => setEndingLeaseId(lease.id)}
-                            className="rounded-full text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
-                          >
-                            End Lease
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Mobile Card List View */}
-            <div className="flex flex-col gap-3 md:hidden">
-              {leases.map((lease) => (
-                <div
-                  key={lease.id}
-                  className="p-4 rounded-2xl border border-[var(--line)] bg-muted/10 flex flex-col gap-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <span className="font-semibold text-sm text-[var(--sea-ink)]">
-                        {lease.tenantName}
-                      </span>
-                      <div className="text-xs text-muted-foreground">
-                        {lease.roomName} • {lease.propertyName}
-                      </div>
-                    </div>
-                    <Badge
-                      variant={lease.status === 'active' ? 'success' : 'secondary'}
-                      className="capitalize font-bold text-xs"
-                    >
-                      {lease.status}
-                    </Badge>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs py-2 border-y border-[var(--line)]">
-                    <div>
-                      <span className="text-[10px] uppercase text-muted-foreground block font-semibold">
-                        Rent
-                      </span>
-                      <span className="font-bold text-foreground text-sm">
-                        {formatNpr(lease.rentAmount)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-muted-foreground block font-semibold">
-                        Deposit
-                      </span>
-                      <span className="font-medium text-foreground">
-                        {formatNpr(lease.depositAmount)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-muted-foreground block font-semibold">
-                        Billing Day
-                      </span>
-                      <span className="font-medium text-foreground">
-                        Day {lease.billingDay}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] uppercase text-muted-foreground block font-semibold">
-                        Period
-                      </span>
-                      <span className="text-muted-foreground">
-                        {lease.startDate}
-                        {lease.endDate ? ` to ${lease.endDate}` : ' (ongoing)'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {lease.status === 'active' && (
-                    <div className="flex justify-end pt-1">
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setEndingLeaseId(lease.id)}
-                        className="rounded-full text-destructive hover:text-destructive hover:bg-destructive/10 border-destructive/30"
-                      >
-                        <Ban className="size-3.5" aria-hidden="true" />
-                        End Lease
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
+      <RegistryFrame
+        title="All leases"
+        description="Active and past agreements."
+        searchPlaceholder="Search by tenant, room, or property"
+        registry={registry}
+        empty={
           <Empty>
             <EmptyMedia variant="icon">
-              <FileSignature className="text-muted-foreground" />
+              <FileSignature aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader>
               <EmptyTitle>No Leases Registered</EmptyTitle>
@@ -386,21 +234,156 @@ function LeasesPage() {
                   setShowAddModal(true)
                 }}
                 size="sm"
-                className="rounded-full"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Create First Lease
               </Button>
             </EmptyContent>
           </Empty>
-        )}
-      </Card>
+        }
+      >
+        {/* Desktop Table View */}
+        <div className="-mx-px hidden md:block">
+          <Table variant="card">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Tenant</TableHead>
+                <TableHead>Room & Property</TableHead>
+                <TableHead className="text-right">Rent</TableHead>
+                <TableHead className="text-right">Deposit</TableHead>
+                <TableHead className="text-center">Billing Day</TableHead>
+                <TableHead>Period</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {registry.rows.map((lease) => (
+                <TableRow key={lease.id}>
+                  <TableCell className="font-semibold">
+                    {lease.tenantName}
+                  </TableCell>
+                  <TableCell>
+                    <div className="font-medium">{lease.roomName}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {lease.propertyName}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold">
+                    {formatNpr(lease.rentAmount)}
+                  </TableCell>
+                  <TableCell className="text-right font-medium">
+                    {formatNpr(lease.depositAmount)}
+                  </TableCell>
+                  <TableCell className="text-center font-semibold">
+                    Day {lease.billingDay}
+                  </TableCell>
+                  <TableCell>
+                    <div className="text-xs">Start: {lease.startDate}</div>
+                    {lease.endDate && (
+                      <div className="mt-1.5 text-xs text-muted-foreground">
+                        End: {lease.endDate}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={lease.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {lease.status === 'active' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEndingLeaseId(lease.id)}
+                        className="text-destructive-foreground"
+                      >
+                        End Lease
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Mobile Card List View */}
+        <div className="relative flex flex-col gap-3 px-4 pb-1 md:hidden">
+          {registry.rows.map((lease) => (
+            <div
+              key={lease.id}
+              className="p-4 rounded-2xl border bg-card flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="font-semibold text-sm">
+                    {lease.tenantName}
+                  </span>
+                  <div className="text-xs text-muted-foreground">
+                    {lease.roomName} • {lease.propertyName}
+                  </div>
+                </div>
+                <StatusBadge status={lease.status} />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs py-2 border-y">
+                <div>
+                  <span className="block text-xs text-muted-foreground">
+                    Rent
+                  </span>
+                  <span className="font-semibold text-foreground text-sm">
+                    {formatNpr(lease.rentAmount)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-xs text-muted-foreground">
+                    Deposit
+                  </span>
+                  <span className="font-medium text-foreground">
+                    {formatNpr(lease.depositAmount)}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-xs text-muted-foreground">
+                    Billing Day
+                  </span>
+                  <span className="font-medium text-foreground">
+                    Day {lease.billingDay}
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-xs text-muted-foreground">
+                    Period
+                  </span>
+                  <span className="text-muted-foreground">
+                    {lease.startDate}
+                    {lease.endDate ? ` to ${lease.endDate}` : ' (ongoing)'}
+                  </span>
+                </div>
+              </div>
+
+              {lease.status === 'active' && (
+                <div className="flex justify-end pt-1">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => setEndingLeaseId(lease.id)}
+                    className="text-destructive-foreground"
+                  >
+                    <Ban className="size-3.5" aria-hidden="true" />
+                    End Lease
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </RegistryFrame>
 
       {/* Add Lease Modal */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
         <DialogPopup className="sm:max-w-lg">
           <DialogHeader>
-            <span className="island-kicker block mb-1">Setup</span>
             <DialogTitle>Create Lease Agreement</DialogTitle>
             <DialogDescription>
               Assign an available room to a tenant with custom rent, deposit,
@@ -560,7 +543,6 @@ function LeasesPage() {
       >
         <AlertDialogPopup className="sm:max-w-md">
           <AlertDialogHeader>
-            <span className="island-kicker block mb-1">Destructive Action</span>
             <AlertDialogTitle>Terminate Lease Contract</AlertDialogTitle>
             <AlertDialogDescription>
               Mark this lease as terminated and set the effective closure date.

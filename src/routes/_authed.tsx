@@ -1,7 +1,12 @@
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router'
-import LandlordHeader from '#/components/LandlordHeader'
-import Footer from '#/components/Footer'
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useLocation,
+} from '@tanstack/react-router'
+import PortalShell from '#/components/portal/PortalShell'
 import { checkLandlordAuth } from '#/server/auth.functions'
+import { getSidebarOpen } from '#/server/ui.functions'
 
 export const Route = createFileRoute('/_authed')({
   beforeLoad: async () => {
@@ -13,17 +18,20 @@ export const Route = createFileRoute('/_authed')({
     }
     return authStatus
   },
+  // Only the first render needs this; the sidebar owns its state afterwards.
+  loader: async () => ({ sidebarOpen: await getSidebarOpen() }),
+  staleTime: Infinity,
   component: AuthedLayout,
 })
 
 function AuthedLayout() {
+  const { sidebarOpen } = Route.useLoaderData()
+  const { user } = Route.useRouteContext()
+  const pathname = useLocation({ select: (location) => location.pathname })
+
   return (
-    <div className="flex flex-col min-h-screen">
-      <LandlordHeader />
-      <main className="flex-grow py-8">
-        <Outlet />
-      </main>
-      <Footer />
-    </div>
+    <PortalShell pathname={pathname} defaultOpen={sidebarOpen} user={user}>
+      <Outlet />
+    </PortalShell>
   )
 }

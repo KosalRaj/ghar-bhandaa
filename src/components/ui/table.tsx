@@ -45,7 +45,7 @@ export function TableHeader({
 }: React.ComponentProps<'thead'>): React.ReactElement {
   return (
     <thead
-      className={cn('[&_tr]:border-b border-[var(--line)]', className)}
+      className={cn('[&_tr]:border-b', className)}
       data-slot="table-header"
       {...props}
     />
@@ -91,7 +91,7 @@ export function TableRow({
   return (
     <tr
       className={cn(
-        'relative border-b border-[var(--line)] not-in-data-[variant=card]:hover:bg-muted/40 not-in-data-[variant=card]:data-[state=selected]:bg-muted dark:not-in-data-[variant=card]:hover:bg-muted/30 transition-colors',
+        'relative border-b not-in-data-[variant=card]:hover:bg-muted/40 not-in-data-[variant=card]:data-[state=selected]:bg-muted dark:not-in-data-[variant=card]:hover:bg-muted/30 transition-colors',
         className,
       )}
       data-slot="table-row"
@@ -107,7 +107,7 @@ export function TableHead({
   return (
     <th
       className={cn(
-        'h-10 whitespace-nowrap px-3 text-left align-middle font-semibold text-xs uppercase tracking-wider text-[var(--sea-ink-soft)] leading-none has-[[role=checkbox]]:w-px last:has-[[role=checkbox]]:ps-0 first:has-[[role=checkbox]]:pe-0',
+        'h-10 whitespace-nowrap px-3 text-left align-middle font-medium text-muted-foreground text-xs leading-none in-data-[variant=card]:first:ps-6 in-data-[variant=card]:last:pe-6 has-[[role=checkbox]]:w-px last:has-[[role=checkbox]]:ps-0 first:has-[[role=checkbox]]:pe-0',
         className,
       )}
       data-slot="table-head"
@@ -123,7 +123,7 @@ export function TableCell({
   return (
     <td
       className={cn(
-        'whitespace-nowrap bg-clip-padding px-3 py-3 align-middle text-sm text-[var(--sea-ink)] leading-none in-data-[slot=table-footer]:py-3.5 in-data-[variant=card]:first:ps-[calc(--spacing(2.5)-1px)] in-data-[variant=card]:last:pe-[calc(--spacing(2.5)-1px)] has-[[role=checkbox]]:w-px last:has-[[role=checkbox]]:ps-0 first:has-[[role=checkbox]]:pe-0',
+        'whitespace-nowrap bg-clip-padding px-3 py-3 align-middle text-sm leading-none in-data-[slot=table-footer]:py-3.5 in-data-[variant=card]:first:ps-6 in-data-[variant=card]:last:pe-6 has-[[role=checkbox]]:w-px last:has-[[role=checkbox]]:ps-0 first:has-[[role=checkbox]]:pe-0',
         className,
       )}
       data-slot="table-cell"

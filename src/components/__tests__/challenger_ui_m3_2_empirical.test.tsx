@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, act, cleanup } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  act,
+  cleanup,
+  waitFor,
+} from '@testing-library/react'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { Route as LeasesRoute } from '#/routes/_authed/leases'
 import { Route as InvoiceDetailsRoute } from '#/routes/_authed/invoices.$invoiceId'
@@ -364,7 +371,7 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
           id: 'pay-prev-1',
           amount: 800000, // 8,000 NPR in paisa
           method: 'cash',
-          status: 'success',
+          status: 'confirmed',
           confirmedAt: '2026-09-06',
           gatewayRef: 'CASH-001',
         },
@@ -513,8 +520,11 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
       })
 
       expect(screen.getByText('Network connection timeout')).toBeDefined()
-      const shakeContainer = document.querySelector('.t-input-shake')
-      expect(shakeContainer).not.toBeNull()
+      // The shake starts on the frame after the rejection, which can land after
+      // the fixed wait above.
+      await waitFor(() => {
+        expect(document.querySelector('.t-input-shake')).not.toBeNull()
+      })
     })
 
     it('clears .t-input-shake class on animationend and on new input edit', async () => {

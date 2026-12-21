@@ -9,7 +9,7 @@ export function Avatar({
   return (
     <AvatarPrimitive.Root
       className={cn(
-        'inline-flex size-8 shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-background align-middle font-semibold text-xs border border-[var(--line)]',
+        'inline-flex size-8 shrink-0 select-none items-center justify-center overflow-hidden rounded-full bg-background align-middle font-semibold text-xs border',
         className,
       )}
       data-slot="avatar"
@@ -38,7 +38,7 @@ export function AvatarFallback({
   return (
     <AvatarPrimitive.Fallback
       className={cn(
-        'flex size-full items-center justify-center rounded-full bg-[var(--lagoon)]/20 text-[var(--lagoon-deep)]',
+        'flex size-full items-center justify-center rounded-full bg-muted text-foreground',
         className,
       )}
       data-slot="avatar-fallback"

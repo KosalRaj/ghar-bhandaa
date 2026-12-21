@@ -4,7 +4,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import Header from '../Header'
-import LandlordHeader from '../LandlordHeader'
+import PortalShell from '../portal/PortalShell'
 import { Route as DashboardRoute } from '#/routes/_authed/dashboard'
 import { Route as LeasesRoute } from '#/routes/_authed/leases'
 import { Route as InvoiceDetailsRoute } from '#/routes/_authed/invoices.$invoiceId'
@@ -271,7 +271,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
       })
     })
 
-    describe('LandlordHeader Responsive Layout', () => {
+    describe('PortalShell Responsive Layout', () => {
       it('renders desktop navigation and landlord details in md:flex containers', () => {
         vi.mocked(authClient.useSession).mockReturnValue({
           data: {
@@ -285,10 +285,10 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           error: null,
         } as any)
 
-        const { container } = render(<LandlordHeader />)
+        const { container } = render(<PortalShell />)
 
         // Desktop nav links container
-        const desktopNav = container.querySelector('div.hidden.md\\:flex.items-center.gap-x-5')
+        const desktopNav = container.querySelector('[data-slot="sidebar-content"]')
         expect(desktopNav).toBeTruthy()
         expect(desktopNav?.textContent).toContain('Dashboard')
         expect(desktopNav?.textContent).toContain('Properties')
@@ -297,7 +297,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         expect(desktopNav?.textContent).toContain('Leases')
 
         // Desktop user info & sign out
-        const desktopUser = container.querySelectorAll('div.hidden.md\\:flex')[1]
+        const desktopUser = container.querySelector('[data-slot="sidebar-footer"]')!
         expect(desktopUser).toBeTruthy()
         expect(desktopUser.textContent).toContain('Ram Bahadur')
         expect(desktopUser.textContent).toContain('Sign Out')
@@ -316,7 +316,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           error: null,
         } as any)
 
-        const { container } = render(<LandlordHeader />)
+        const { container } = render(<PortalShell />)
         const mobileTrigger = container.querySelector('button[data-slot="drawer-trigger"]')
         expect(mobileTrigger).toBeTruthy()
 
@@ -508,7 +508,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         const LeasesComponent = (LeasesRoute as any).options.component
         const { container } = render(<LeasesComponent />)
 
-        const endLeaseBtn = container.querySelector('button.text-destructive')
+        const endLeaseBtn = container.querySelector('button.text-destructive-foreground')
         expect(endLeaseBtn).toBeTruthy()
 
         await act(async () => {

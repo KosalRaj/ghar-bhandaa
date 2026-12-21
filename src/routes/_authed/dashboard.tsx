@@ -8,11 +8,19 @@ import { getLeases } from '#/server/leases.functions'
 import { formatNpr } from '#/lib/money'
 import { getTodayInKathmandu, addDaysInKathmandu } from '#/lib/dates'
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '#/components/ui/card'
+  PageHeader,
+  RegistryFrame,
+  StatusBadge,
+  useRegistry,
+} from '#/components/portal/registry'
+import { Card, CardPanel } from '#/components/ui/card'
+import {
+  Meter,
+  MeterIndicator,
+  MeterLabel,
+  MeterTrack,
+  MeterValue,
+} from '#/components/ui/meter'
 import {
   Table,
   TableBody,
@@ -22,7 +30,6 @@ import {
   TableRow,
 } from '#/components/ui/table'
 import { Tabs, TabsList, TabsTab } from '#/components/ui/tabs'
-import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -56,13 +63,17 @@ import {
 import { AnimatedNumber } from '#/components/ui/animated-number'
 import { toastManager } from '#/components/ui/toast'
 import {
+  AlertCircle,
+  ArrowRight,
+  FileSignature,
   FileText,
   Plus,
-  Trash2,
-  AlertCircle,
   Receipt,
-  ArrowRight,
+  Trash2,
+  TriangleAlert,
+  Wallet,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/_authed/dashboard')({
   loader: async () => {
@@ -76,6 +87,40 @@ export const Route = createFileRoute('/_authed/dashboard')({
   },
   component: DashboardPage,
 })
+
+const STATUS_SUMMARY = [
+  { status: 'paid', label: 'Paid', dot: 'bg-success' },
+  { status: 'partial', label: 'Partial', dot: 'bg-warning' },
+  { status: 'unpaid', label: 'Unpaid', dot: 'bg-muted-foreground/64' },
+  { status: 'overdue', label: 'Overdue', dot: 'bg-destructive' },
+] as const
+
+function StatCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  label: string
+  value: string | number
+  hint: string
+  icon: LucideIcon
+}) {
+  return (
+    <Card>
+      <CardPanel className="flex flex-col gap-2 p-5">
+        <div className="flex items-center justify-between gap-2 text-muted-foreground">
+          <span className="text-sm font-medium">{label}</span>
+          <Icon className="size-4" aria-hidden="true" />
+        </div>
+        <div className="text-2xl font-semibold tracking-tight">
+          <AnimatedNumber value={value} />
+        </div>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </CardPanel>
+    </Card>
+  )
+}
 
 function DashboardPage() {
   const { stats, invoices, leases } = Route.useLoaderData()
@@ -192,89 +237,105 @@ function DashboardPage() {
     if (statusFilter === 'all') return true
     return inv.status === statusFilter
   })
+  const registry = useRegistry(
+    filteredInvoices,
+    (inv) =>
+      `${inv.period} ${inv.tenantName} ${inv.roomName} ${inv.propertyName}`,
+  )
+
+  const totalBilled = stats.totalCollected + stats.totalOutstanding
+  const collectionRate =
+    totalBilled > 0 ? Math.round((stats.totalCollected / totalBilled) * 100) : 0
+  const openInvoices = invoices.filter((inv) => inv.status !== 'paid').length
 
   return (
-    <div className="page-wrap flex flex-col gap-8">
-      {/* Dashboard Heading */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <span className="island-kicker">Overview</span>
-          <h1 className="display-title text-3xl font-bold tracking-tight text-[var(--sea-ink)]">
-            Landlord Dashboard
-          </h1>
-        </div>
-        <Button
-          onClick={() => setShowCreateModal(true)}
-          className="self-start md:self-auto rounded-full"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Raise Manual Invoice
-        </Button>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Dashboard"
+        description="Rent collection and invoice activity across your properties."
+        action={
+          <Button onClick={() => setShowCreateModal(true)}>
+            <Plus aria-hidden="true" />
+            Raise Manual Invoice
+          </Button>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Collected"
+          value={formatNpr(stats.totalCollected)}
+          hint="Confirmed payments to date"
+          icon={Wallet}
+        />
+        <StatCard
+          label="Total Outstanding"
+          value={formatNpr(stats.totalOutstanding)}
+          hint={`Across ${openInvoices} open ${openInvoices === 1 ? 'invoice' : 'invoices'}`}
+          icon={Receipt}
+        />
+        <StatCard
+          label="Active Leases"
+          value={stats.activeLeasesCount}
+          hint="Agreements currently in effect"
+          icon={FileSignature}
+        />
+        <StatCard
+          label="Overdue Invoices"
+          value={stats.overdueInvoicesCount}
+          hint={
+            stats.overdueInvoicesCount > 0
+              ? 'Past due and need follow-up'
+              : 'Nothing is past due'
+          }
+          icon={TriangleAlert}
+        />
       </div>
 
-      {/* Statistics Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-[var(--line)]">
-          <CardHeader className="p-5 pb-1">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink-soft)]">
-              Total Collected
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-[var(--palm)] mt-1">
-              <AnimatedNumber value={formatNpr(stats.totalCollected)} />
-            </CardTitle>
-          </CardHeader>
-        </Card>
+      <Card>
+        <CardPanel className="flex flex-col gap-5 p-5 lg:flex-row lg:items-center lg:gap-10">
+          <Meter value={collectionRate} className="flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <MeterLabel>Collection rate</MeterLabel>
+              <MeterValue>
+                {(_formatted, value) => `${value}% of billed rent`}
+              </MeterValue>
+            </div>
+            <MeterTrack className="rounded-full">
+              <MeterIndicator className="rounded-full" />
+            </MeterTrack>
+          </Meter>
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-3 sm:grid-cols-4">
+            {STATUS_SUMMARY.map(({ status, label, dot }) => (
+              <div key={status} className="flex flex-col gap-1">
+                <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <span
+                    aria-hidden="true"
+                    className={`size-1.5 rounded-full ${dot}`}
+                  />
+                  {label}
+                </dt>
+                <dd className="font-semibold tabular-nums">
+                  {invoices.filter((inv) => inv.status === status).length}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </CardPanel>
+      </Card>
 
-        <Card className="border-[var(--line)]">
-          <CardHeader className="p-5 pb-1">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink-soft)]">
-              Total Outstanding
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-[var(--sea-ink)] mt-1">
-              <AnimatedNumber value={formatNpr(stats.totalOutstanding)} />
-            </CardTitle>
-          </CardHeader>
-        </Card>
-
-        <Card className="border-[var(--line)]">
-          <CardHeader className="p-5 pb-1">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink-soft)]">
-              Active Leases
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-[var(--lagoon-deep)] mt-1">
-              <AnimatedNumber value={stats.activeLeasesCount} />
-            </CardTitle>
-          </CardHeader>
-        </Card>
-
-        <Card className="border-red-200 bg-red-50/10 dark:bg-red-950/10">
-          <CardHeader className="p-5 pb-1">
-            <CardDescription className="text-xs font-semibold uppercase tracking-wider text-destructive-foreground">
-              Overdue Invoices
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-destructive mt-1">
-              <AnimatedNumber value={stats.overdueInvoicesCount} />
-            </CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
-
-      {/* Invoices List */}
-      <Card className="rounded-3xl border-[var(--line)] p-6 md:p-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--sea-ink)]">
-              Invoices Registry
-            </h2>
-            <p className="text-xs text-[var(--sea-ink-soft)]">
-              View and track all generated rental invoices
-            </p>
-          </div>
-
-          {/* Filters using COSS Tabs */}
+      <RegistryFrame
+        title="Invoices"
+        description="All rental invoices, ordered by due date."
+        searchPlaceholder="Search by tenant, room, or period"
+        registry={registry}
+        filters={
           <Tabs
             value={statusFilter}
-            onValueChange={(val) => setStatusFilter(val)}
+            onValueChange={(val) => {
+              setStatusFilter(val)
+              registry.setPage(0)
+            }}
           >
             <TabsList size="sm">
               <TabsTab value="all">All</TabsTab>
@@ -284,141 +345,11 @@ function DashboardPage() {
               <TabsTab value="overdue">Overdue</TabsTab>
             </TabsList>
           </Tabs>
-        </div>
-
-        {/* Invoice Table on Desktop & Card List on Mobile */}
-        {filteredInvoices.length > 0 ? (
-          <>
-            {/* Desktop View */}
-            <div className="hidden md:block">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Period</TableHead>
-                    <TableHead>Tenant</TableHead>
-                    <TableHead>Room & Property</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                    <TableHead>Due Date</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredInvoices.map((inv) => (
-                    <TableRow key={inv.id}>
-                      <TableCell className="font-semibold">{inv.period}</TableCell>
-                      <TableCell>{inv.tenantName}</TableCell>
-                      <TableCell>
-                        <div className="font-medium">{inv.roomName}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {inv.propertyName}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right font-bold">
-                        {formatNpr(inv.amount)}
-                      </TableCell>
-                      <TableCell>{inv.dueDate}</TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={
-                            inv.status === 'paid'
-                              ? 'success'
-                              : inv.status === 'partial'
-                                ? 'warning'
-                                : inv.status === 'overdue'
-                                  ? 'error'
-                                  : 'secondary'
-                          }
-                          className="capitalize font-bold"
-                        >
-                          {inv.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          render={
-                            <Link
-                              to="/invoices/$invoiceId"
-                              params={{ invoiceId: inv.id }}
-                            >
-                              Details{' '}
-                              <ArrowRight className="size-3.5" aria-hidden="true" />
-                            </Link>
-                          }
-                        />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Mobile View: Compact Card List */}
-            <div className="flex flex-col gap-3 md:hidden">
-              {filteredInvoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="p-4 rounded-2xl border border-[var(--line)] bg-muted/10 flex flex-col gap-3"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-sm text-[var(--sea-ink)]">
-                      {inv.period}
-                    </span>
-                    <Badge
-                      variant={
-                        inv.status === 'paid'
-                          ? 'success'
-                          : inv.status === 'partial'
-                            ? 'warning'
-                            : inv.status === 'overdue'
-                              ? 'error'
-                              : 'secondary'
-                      }
-                      className="capitalize font-bold text-xs"
-                    >
-                      {inv.status}
-                    </Badge>
-                  </div>
-                  <div className="text-xs space-y-1 text-muted-foreground">
-                    <div className="font-medium text-foreground text-sm">
-                      {inv.tenantName}
-                    </div>
-                    <div>
-                      {inv.roomName} • {inv.propertyName}
-                    </div>
-                    <div className="flex justify-between items-center pt-1">
-                      <span className="text-foreground font-bold text-base">
-                        {formatNpr(inv.amount)}
-                      </span>
-                      <span className="text-[11px]">Due: {inv.dueDate}</span>
-                    </div>
-                  </div>
-                  <div className="pt-2 border-t border-[var(--line)] flex justify-end">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="rounded-full text-xs"
-                      render={
-                        <Link
-                          to="/invoices/$invoiceId"
-                          params={{ invoiceId: inv.id }}
-                        >
-                          Details{' '}
-                          <ArrowRight className="size-3.5" aria-hidden="true" />
-                        </Link>
-                      }
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : (
+        }
+        empty={
           <Empty>
             <EmptyMedia variant="icon">
-              <FileText className="text-muted-foreground" />
+              <FileText aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader>
               <EmptyTitle>No Invoices Found</EmptyTitle>
@@ -429,24 +360,116 @@ function DashboardPage() {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Button
-                onClick={() => setShowCreateModal(true)}
-                size="sm"
-                className="rounded-full"
-              >
+              <Button onClick={() => setShowCreateModal(true)} size="sm">
                 <Plus className="size-4" aria-hidden="true" />
                 Raise Manual Invoice
               </Button>
             </EmptyContent>
           </Empty>
-        )}
-      </Card>
+        }
+      >
+        {/* Desktop View */}
+        <div className="-mx-px hidden md:block">
+          <Table variant="card">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Period</TableHead>
+                <TableHead>Tenant</TableHead>
+                <TableHead>Room & Property</TableHead>
+                <TableHead className="text-right">Amount</TableHead>
+                <TableHead>Due Date</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {registry.rows.map((inv) => (
+                <TableRow key={inv.id}>
+                  <TableCell className="font-semibold">{inv.period}</TableCell>
+                  <TableCell>{inv.tenantName}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{inv.roomName}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {inv.propertyName}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-semibold">
+                    {formatNpr(inv.amount)}
+                  </TableCell>
+                  <TableCell>{inv.dueDate}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={inv.status} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      render={
+                        <Link
+                          to="/invoices/$invoiceId"
+                          params={{ invoiceId: inv.id }}
+                        >
+                          Details{' '}
+                          <ArrowRight className="size-3.5" aria-hidden="true" />
+                        </Link>
+                      }
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* Mobile View: Compact Card List */}
+        <div className="relative flex flex-col gap-3 px-4 pb-1 md:hidden">
+          {registry.rows.map((inv) => (
+            <div
+              key={inv.id}
+              className="p-4 rounded-2xl border bg-card flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-sm">{inv.period}</span>
+                <StatusBadge status={inv.status} />
+              </div>
+              <div className="text-xs space-y-1 text-muted-foreground">
+                <div className="font-medium text-foreground text-sm">
+                  {inv.tenantName}
+                </div>
+                <div>
+                  {inv.roomName} • {inv.propertyName}
+                </div>
+                <div className="flex justify-between items-center pt-1">
+                  <span className="text-foreground font-semibold text-base">
+                    {formatNpr(inv.amount)}
+                  </span>
+                  <span className="text-[11px]">Due: {inv.dueDate}</span>
+                </div>
+              </div>
+              <div className="pt-2 border-t flex justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  render={
+                    <Link
+                      to="/invoices/$invoiceId"
+                      params={{ invoiceId: inv.id }}
+                    >
+                      Details{' '}
+                      <ArrowRight className="size-3.5" aria-hidden="true" />
+                    </Link>
+                  }
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </RegistryFrame>
 
       {/* Manual Invoice Creation Modal */}
       <Dialog open={showCreateModal} onOpenChange={setShowCreateModal}>
         <DialogPopup className="sm:max-w-xl">
           <DialogHeader>
-            <span className="island-kicker block mb-1">Create</span>
             <DialogTitle>Raise Manual Invoice</DialogTitle>
             <DialogDescription>
               Issue a manual invoice with custom rent and utility line items.
@@ -515,7 +538,7 @@ function DashboardPage() {
               {/* Line Items */}
               <div className="flex flex-col gap-2 pt-2">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink-soft)]">
+                  <span className="text-sm font-medium">
                     Invoice Line Items
                   </span>
                   <Button
@@ -582,7 +605,9 @@ function DashboardPage() {
                           <SelectPopup>
                             <SelectItem value="rent">Rent</SelectItem>
                             <SelectItem value="utility">Utility</SelectItem>
-                            <SelectItem value="adjustment">Adjustment</SelectItem>
+                            <SelectItem value="adjustment">
+                              Adjustment
+                            </SelectItem>
                           </SelectPopup>
                         </Select>
                         {lineItems.length > 1 && (

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { getInvoiceDetails } from '#/server/invoices.functions'
 import { recordCashPaymentFn } from '#/server/payments.functions'
 import { formatNpr } from '#/lib/money'
-import { getTodayInKathmandu } from '#/lib/dates'
+import { formatDateInKathmandu, getTodayInKathmandu } from '#/lib/dates'
 import { cn } from '#/lib/utils'
 import { Card, CardHeader, CardPanel, CardTitle } from '#/components/ui/card'
 import {
@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
+import { StatusBadge } from '#/components/portal/registry'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Separator } from '#/components/ui/separator'
@@ -32,14 +33,7 @@ import { Input } from '#/components/ui/input'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { DatePicker } from '#/components/ui/date-picker'
 import { toastManager } from '#/components/ui/toast'
-import {
-  ArrowLeft,
-  Banknote,
-  AlertCircle,
-  CheckCircle2,
-  Receipt,
-  User,
-} from 'lucide-react'
+import { ArrowLeft, Banknote, AlertCircle, Receipt, User } from 'lucide-react'
 
 export const Route = createFileRoute('/_authed/invoices/$invoiceId')({
   loader: async ({ params }) => {
@@ -66,7 +60,10 @@ function InvoiceDetailsPage() {
   >(null)
 
   // Calculations
-  const totalPaidPaisa = payments.reduce((acc, p) => acc + p.amount, 0)
+  // Transfers awaiting verification do not count until they are confirmed.
+  const totalPaidPaisa = payments
+    .filter((p) => p.status === 'confirmed')
+    .reduce((acc, p) => acc + p.amount, 0)
   const remainingPaisa = Math.max(0, invoice.amount - totalPaidPaisa)
   const remainingNpr = remainingPaisa / 100
 
@@ -131,7 +128,7 @@ function InvoiceDetailsPage() {
   }
 
   return (
-    <div className="page-wrap flex flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {/* Back link */}
       <div>
         <Button
@@ -150,40 +147,26 @@ function InvoiceDetailsPage() {
         {/* Left column: Invoice Details & Items */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           {/* Invoice Summary Card */}
-          <Card className="rounded-3xl border-[var(--line)] p-6 md:p-8">
+          <Card className="p-6 md:p-8">
             <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
               <div>
-                <span className="island-kicker">
-                  Invoice Period: {invoice.period}
-                </span>
-                <h2 className="display-title text-2xl sm:text-3xl font-bold text-[var(--sea-ink)] mt-1">
+                <h1 className="font-heading text-2xl font-semibold tracking-tight">
                   Invoice details
-                </h2>
-                <p className="text-xs text-[var(--sea-ink-soft)] mt-1">
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Billing period {invoice.period}
+                </p>
+                <p className="mt-1 font-mono text-xs text-muted-foreground">
                   ID: {invoice.id}
                 </p>
               </div>
 
-              <Badge
-                variant={
-                  invoice.status === 'paid'
-                    ? 'success'
-                    : invoice.status === 'partial'
-                      ? 'warning'
-                      : invoice.status === 'overdue'
-                        ? 'error'
-                        : 'secondary'
-                }
-                size="lg"
-                className="capitalize font-bold px-3 py-1"
-              >
-                {invoice.status}
-              </Badge>
+              <StatusBadge status={invoice.status} size="lg" />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 text-sm text-[var(--sea-ink-soft)] bg-white/40 dark:bg-black/20 p-4 rounded-2xl border border-[var(--line)]">
+            <div className="grid gap-4 sm:grid-cols-2 rounded-xl border bg-muted/40 p-4 text-sm lg:grid-cols-4">
               <div>
-                <span className="text-xs font-semibold uppercase block text-muted-foreground">
+                <span className="mb-1 block text-xs text-muted-foreground">
                   Due Date
                 </span>
                 <span className="font-semibold text-foreground">
@@ -191,26 +174,26 @@ function InvoiceDetailsPage() {
                 </span>
               </div>
               <div>
-                <span className="text-xs font-semibold uppercase block text-muted-foreground">
+                <span className="mb-1 block text-xs text-muted-foreground">
                   Total Amount
                 </span>
-                <span className="font-bold text-foreground text-base">
+                <span className="font-semibold text-foreground text-base">
                   {formatNpr(invoice.amount)}
                 </span>
               </div>
               <div>
-                <span className="text-xs font-semibold uppercase block text-muted-foreground">
+                <span className="mb-1 block text-xs text-muted-foreground">
                   Total Paid
                 </span>
-                <span className="font-bold text-[var(--palm)] text-base">
+                <span className="font-semibold text-foreground text-base">
                   {formatNpr(totalPaidPaisa)}
                 </span>
               </div>
               <div>
-                <span className="text-xs font-semibold uppercase block text-muted-foreground">
+                <span className="mb-1 block text-xs text-muted-foreground">
                   Remaining Balance
                 </span>
-                <span className="font-bold text-destructive text-base">
+                <span className="font-semibold text-foreground text-base">
                   {formatNpr(remainingPaisa)}
                 </span>
               </div>
@@ -219,10 +202,7 @@ function InvoiceDetailsPage() {
             {/* Pay Action Button */}
             {invoice.status !== 'paid' && (
               <div className="mt-6">
-                <Button
-                  onClick={handleOpenPaymentModal}
-                  className="rounded-full"
-                >
+                <Button onClick={handleOpenPaymentModal}>
                   <Banknote className="size-4" aria-hidden="true" />
                   Record Cash Payment
                 </Button>
@@ -231,7 +211,7 @@ function InvoiceDetailsPage() {
           </Card>
 
           {/* Line Items Card */}
-          <Card className="rounded-3xl border-[var(--line)] p-6 md:p-8">
+          <Card className="p-6 md:p-8">
             <CardHeader className="p-0 pb-4">
               <CardTitle className="text-lg">Itemized charges</CardTitle>
             </CardHeader>
@@ -260,11 +240,11 @@ function InvoiceDetailsPage() {
                       </TableCell>
                     </TableRow>
                   ))}
-                  <TableRow className="font-bold border-t-2 border-[var(--line)]">
+                  <TableRow className="font-semibold border-t-2">
                     <TableCell colSpan={2} className="text-right">
                       Grand Total:
                     </TableCell>
-                    <TableCell className="text-right text-[var(--lagoon-deep)] text-base">
+                    <TableCell className="text-right text-foreground text-base">
                       {formatNpr(invoice.amount)}
                     </TableCell>
                   </TableRow>
@@ -277,25 +257,24 @@ function InvoiceDetailsPage() {
         {/* Right column: Tenant & Payments history */}
         <div className="flex flex-col gap-6">
           {/* Tenant Card */}
-          <Card className="rounded-3xl border-[var(--line)] p-6">
-            <span className="island-kicker">Tenant</span>
-            <CardTitle className="text-lg mt-1 mb-3 flex items-center gap-2">
+          <Card className="p-6">
+            <CardTitle className="mb-4 flex text-base items-center gap-2">
               <User
-                className="size-4 text-[var(--lagoon-deep)]"
+                className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
               {tenant?.name}
             </CardTitle>
-            <div className="text-sm text-[var(--sea-ink-soft)] space-y-2">
+            <div className="text-sm text-muted-foreground space-y-2">
               <div>
-                <span className="text-xs uppercase text-muted-foreground block font-semibold">
+                <span className="block text-xs text-muted-foreground">
                   Email
                 </span>
                 <span>{tenant?.email}</span>
               </div>
               {tenant?.phone && (
                 <div>
-                  <span className="text-xs uppercase text-muted-foreground block font-semibold">
+                  <span className="block text-xs text-muted-foreground">
                     Phone
                   </span>
                   <span>{tenant.phone}</span>
@@ -315,7 +294,7 @@ function InvoiceDetailsPage() {
                     </div>
                     <div>
                       <strong className="text-foreground">Billing Day:</strong>{' '}
-                      {lease?.billingDay}th of month
+                      {lease?.billingDay} of each month
                     </div>
                   </div>
                 </>
@@ -324,11 +303,10 @@ function InvoiceDetailsPage() {
           </Card>
 
           {/* Payments History Ledger Card */}
-          <Card className="rounded-3xl border-[var(--line)] p-6">
-            <span className="island-kicker">Ledger</span>
-            <CardTitle className="text-lg mt-1 mb-4 flex items-center gap-2">
+          <Card className="p-6">
+            <CardTitle className="mb-4 flex text-base items-center gap-2">
               <Receipt
-                className="size-4 text-[var(--lagoon-deep)]"
+                className="size-4 text-muted-foreground"
                 aria-hidden="true"
               />
               Payment history
@@ -338,18 +316,16 @@ function InvoiceDetailsPage() {
                 payments.map((p) => (
                   <div
                     key={p.id}
-                    className="flex justify-between items-start text-xs border-b border-[var(--line)] pb-3 last:border-0"
+                    className="flex justify-between items-start text-xs border-b pb-3 last:border-0"
                   >
                     <div>
-                      <div className="font-bold text-[var(--sea-ink)] capitalize flex items-center gap-1.5">
-                        <CheckCircle2
-                          className="size-3.5 text-success"
-                          aria-hidden="true"
-                        />
-                        {p.method} Payment
+                      <div className="font-semibold capitalize flex items-center gap-1.5">
+                        {p.method.replaceAll('_', ' ')}
                       </div>
                       <div className="text-muted-foreground mt-1">
-                        Confirmed: {p.confirmedAt}
+                        {p.confirmedAt
+                          ? `Confirmed ${formatDateInKathmandu(p.confirmedAt)}`
+                          : `Received ${formatDateInKathmandu(p.createdAt)}`}
                       </div>
                       {p.gatewayRef && (
                         <div className="text-muted-foreground mt-0.5">
@@ -358,21 +334,15 @@ function InvoiceDetailsPage() {
                       )}
                     </div>
                     <div className="text-right">
-                      <div className="font-bold text-[var(--palm)] text-sm">
+                      <div className="font-semibold text-foreground text-sm">
                         {formatNpr(p.amount)}
                       </div>
-                      <Badge
-                        variant="success"
-                        size="sm"
-                        className="mt-1 uppercase"
-                      >
-                        {p.status}
-                      </Badge>
+                      <StatusBadge status={p.status} />
                     </div>
                   </div>
                 ))
               ) : (
-                <div className="text-center py-6 text-sm text-[var(--sea-ink-soft)]">
+                <div className="text-center py-6 text-sm text-muted-foreground">
                   No payment records registered for this invoice.
                 </div>
               )}
@@ -385,7 +355,6 @@ function InvoiceDetailsPage() {
       <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
         <DialogPopup className="sm:max-w-md">
           <DialogHeader>
-            <span className="island-kicker block mb-1">Ledger</span>
             <DialogTitle>Record Cash Payment</DialogTitle>
             <DialogDescription>
               Record an in-person cash payment received from the tenant.
@@ -481,7 +450,7 @@ function InvoiceDetailsPage() {
             </span>
 
             <div>
-              <DialogTitle className="display-title text-2xl font-bold text-[var(--sea-ink)]">
+              <DialogTitle className="display-title text-2xl font-semibold">
                 Payment Recorded!
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground mt-1.5">
@@ -493,7 +462,7 @@ function InvoiceDetailsPage() {
 
             <Button
               onClick={() => setShowSuccessModal(false)}
-              className="rounded-full px-8 mt-2"
+              className="px-8 mt-2"
             >
               Done
             </Button>

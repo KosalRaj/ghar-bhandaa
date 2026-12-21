@@ -10,7 +10,7 @@ import {
   UserPlus,
 } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
-import { authClient } from '#/lib/auth-client'
+import { useHydratedSession } from '#/hooks/use-hydrated-session'
 import { Button } from '#/components/ui/button'
 import {
   Drawer,
@@ -24,7 +24,7 @@ import {
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { data: session } = authClient.useSession()
+  const session = useHydratedSession()
 
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">

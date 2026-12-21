@@ -67,13 +67,13 @@ export function SignupPage() {
       <main className="flex flex-1 items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
         <Card
           className={cn(
-            'rise-in w-full max-w-md border-[var(--line)] shadow-lg/5 transition-transform duration-200',
+            'rise-in w-full max-w-md shadow-sm/5 transition-transform duration-200',
             isShaking && 't-input-shake',
           )}
         >
-          <CardHeader className="pb-2 text-center">
+          <CardHeader className="pb-6 text-center">
             <span className="island-kicker mb-1 block">Landlord Portal</span>
-            <CardTitle className="text-2xl font-bold tracking-tight text-[var(--sea-ink)] sm:text-3xl">
+            <CardTitle className="text-2xl font-semibold tracking-tight">
               Create your account
             </CardTitle>
             <CardDescription className="text-sm text-[var(--sea-ink-soft)]">
@@ -182,7 +182,7 @@ export function SignupPage() {
               <Button
                 type="submit"
                 loading={loading}
-                className="w-full rounded-full"
+                className="w-full"
               >
                 <UserPlus className="size-4" />
                 Sign Up

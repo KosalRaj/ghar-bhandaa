@@ -17,7 +17,7 @@ import {
   LogIn,
   UserPlus,
 } from 'lucide-react'
-import { authClient } from '#/lib/auth-client'
+import { useHydratedSession } from '#/hooks/use-hydrated-session'
 import Header from '#/components/Header'
 import Footer from '#/components/Footer'
 import { Button } from '#/components/ui/button'
@@ -34,7 +34,7 @@ import { Input } from '#/components/ui/input'
 import { AnimatedNumber } from '#/components/ui/animated-number'
 
 export function LandingPage() {
-  const { data: session } = authClient.useSession()
+  const session = useHydratedSession()
 
   // Interactive Rent Calculator State
   const [roomCount, setRoomCount] = useState<number>(4)
