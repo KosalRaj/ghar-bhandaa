@@ -164,7 +164,8 @@ export const addInvoiceChargeFn = createServerFn({ method: 'POST' })
  * - `activeLeasesCount`: Total count of active leases.
  * - `overdueInvoicesCount`: Total count of invoices currently in `'overdue'` status.
  *
- * @returns Dashboard payload containing `stats` summary and `invoices` list.
+ * @returns Dashboard payload containing `stats` summary, `invoices` list, and the
+ * `pendingTransfers` awaiting verification, oldest first.
  * @throws 401 Unauthorized if unauthenticated.
  * @throws 403 Forbidden if not registered as a landlord.
  */
@@ -230,6 +231,31 @@ export const getDashboardData = createServerFn({ method: 'GET' })
       ),
     })
 
+    // 5. Fetch transfers awaiting verification
+    const pendingTransfers = await db
+      .select({
+        id: payments.id,
+        invoiceId: payments.invoiceId,
+        amount: payments.amount,
+        bankRef: payments.bankRef,
+        createdAt: payments.createdAt,
+        period: invoices.period,
+        tenantName: tenants.name,
+        roomName: rooms.name,
+      })
+      .from(payments)
+      .innerJoin(invoices, eq(payments.invoiceId, invoices.id))
+      .innerJoin(tenants, eq(payments.tenantId, tenants.id))
+      .innerJoin(leases, eq(invoices.leaseId, leases.id))
+      .innerJoin(rooms, eq(leases.roomId, rooms.id))
+      .where(
+        and(
+          eq(payments.landlordId, landlordId),
+          eq(payments.status, 'pending_verification'),
+        ),
+      )
+      .orderBy(payments.createdAt)
+
     const overdueCount = allInvoices.filter(
       (inv) => inv.status === 'overdue',
     ).length
@@ -242,5 +268,6 @@ export const getDashboardData = createServerFn({ method: 'GET' })
         overdueInvoicesCount: overdueCount,
       },
       invoices: allInvoices,
+      pendingTransfers,
     }
   })

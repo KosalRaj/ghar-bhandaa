@@ -14,7 +14,7 @@ import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
 import { runDailyBilling } from '../billing.server'
 import { addInvoiceCharge, createManualInvoice } from '../invoices.server'
-import { recordCashPayment } from '../payments.server'
+import { recordCashPayment, verifyPayment } from '../payments.server'
 
 // Runs against a real, throwaway D1 database built from the project's migrations.
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>
@@ -325,5 +325,111 @@ describe('addInvoiceCharge', () => {
       addInvoiceCharge(db, 'someone-else', electricity(id)),
     ).rejects.toThrow('Invoice not found or access denied')
     expect(await db.select().from(schema.invoiceLineItems)).toHaveLength(1)
+  })
+})
+
+describe('verifyPayment', () => {
+  beforeEach(async () => {
+    await addLease('lease')
+    await db.insert(schema.invoices).values({
+      ...base,
+      id: 'invoice',
+      leaseId: 'lease',
+      tenantId: 'tenant',
+      period: '2026-03',
+      amount: 1000_00,
+      dueDate: '2999-01-01',
+      updatedAt: createdAt,
+    })
+  })
+
+  const addTransfer = (id: string, amount: number) =>
+    db.insert(schema.payments).values({
+      ...base,
+      id,
+      invoiceId: 'invoice',
+      tenantId: 'tenant',
+      amount,
+      method: 'bank_transfer',
+      status: 'pending_verification',
+    })
+  const invoiceStatus = async () =>
+    (await db.select().from(schema.invoices))[0].status
+  const paymentStatuses = async () =>
+    (await db.select().from(schema.payments)).map((p) => p.status).sort()
+
+  it('approving confirms the payment and settles the invoice', async () => {
+    await addTransfer('transfer', 1000_00)
+    expect(await verifyPayment(db, 'landlord', 'transfer', 'approve')).toBe(
+      'paid',
+    )
+    expect(await invoiceStatus()).toBe('paid')
+    const [payment] = await db.select().from(schema.payments)
+    expect(payment.status).toBe('confirmed')
+    expect(payment.confirmedAt).not.toBeNull()
+  })
+
+  it('rejecting leaves the balance owed', async () => {
+    await addTransfer('transfer', 1000_00)
+    expect(await verifyPayment(db, 'landlord', 'transfer', 'reject')).toBe(
+      'unpaid',
+    )
+    const [payment] = await db.select().from(schema.payments)
+    expect(payment).toMatchObject({ status: 'rejected', confirmedAt: null })
+  })
+
+  it.each(['approve', 'reject'] as const)(
+    'does not let a decided payment be changed (%s)',
+    async (first) => {
+      await addTransfer('transfer', 500_00)
+      await verifyPayment(db, 'landlord', 'transfer', first)
+      const before = await paymentStatuses()
+      for (const next of ['approve', 'reject'] as const) {
+        await expect(
+          verifyPayment(db, 'landlord', 'transfer', next),
+        ).rejects.toThrow('already been approved or rejected')
+      }
+      expect(await paymentStatuses()).toEqual(before)
+    },
+  )
+
+  it('refuses to approve more than is still owed', async () => {
+    await addTransfer('transfer', 1000_00)
+    await recordCashPayment(db as any, 'landlord', {
+      invoiceId: 'invoice',
+      amountNpr: 0.01,
+    })
+    await expect(
+      verifyPayment(db, 'landlord', 'transfer', 'approve'),
+    ).rejects.toThrow('more than the invoice still owes')
+    expect(await paymentStatuses()).toEqual([
+      'confirmed',
+      'pending_verification',
+    ])
+  })
+
+  it('approves only one of two transfers that would overpay together', async () => {
+    await addTransfer('first', 1000_00)
+    await addTransfer('second', 1000_00)
+    const results = await Promise.allSettled([
+      verifyPayment(db, 'landlord', 'first', 'approve'),
+      verifyPayment(db, 'landlord', 'second', 'approve'),
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    expect(await paymentStatuses()).toEqual([
+      'confirmed',
+      'pending_verification',
+    ])
+  })
+
+  it("refuses another landlord's payment", async () => {
+    await addTransfer('transfer', 1000_00)
+    await expect(
+      verifyPayment(db, 'someone-else', 'transfer', 'approve'),
+    ).rejects.toThrow('Payment not found or access denied')
+    expect(await paymentStatuses()).toEqual(['pending_verification'])
   })
 })

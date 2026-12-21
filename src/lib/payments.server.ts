@@ -4,9 +4,9 @@
  * and maintaining the append-only payment ledger.
  */
 
-import type { Database } from '#/db/index'
+import type { Database, getDB } from '#/db/index'
 import { payments, invoices } from '#/db/schema'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, sql } from 'drizzle-orm'
 import { nprToPaisa, formatNpr } from './money'
 import { getCurrentDateTimeInKathmandu } from './dates'
 import { recalculateInvoiceStatus } from './invoices.server'
@@ -117,4 +117,75 @@ export async function recordCashPayment(
   }
 
   return await runner(db)
+}
+
+/**
+ * Approves or rejects a payment awaiting verification, then updates its invoice's status.
+ *
+ * @param db - D1-backed database client.
+ * @param landlordId - UUID of the authenticated landlord.
+ * @param paymentId - UUID of the payment.
+ * @param decision - `'approve'` confirms the payment; `'reject'` leaves it out of the balance.
+ * @returns The invoice's new status.
+ * @throws Error if the payment does not exist or does not belong to `landlordId`.
+ * @throws Error if the payment has already been approved or rejected.
+ * @throws Error if approving would pay more than the invoice's remaining balance.
+ *
+ * @remarks
+ * The checks are part of the update itself, so two approvals at the same moment cannot both
+ * succeed or overpay the invoice.
+ */
+export async function verifyPayment(
+  db: ReturnType<typeof getDB>,
+  landlordId: string,
+  paymentId: string,
+  decision: 'approve' | 'reject',
+): Promise<string> {
+  const payment = await db.query.payments.findFirst({
+    where: and(eq(payments.id, paymentId), eq(payments.landlordId, landlordId)),
+  })
+  if (!payment) {
+    throw new Error('Payment not found or access denied')
+  }
+
+  const isPending = and(
+    eq(payments.id, payment.id),
+    eq(payments.status, 'pending_verification'),
+  )
+  const fitsBalance = sql`${payment.amount} <= (
+    SELECT i.amount - COALESCE((
+      SELECT SUM(p.amount) FROM payments p
+      WHERE p.invoice_id = i.id AND p.status = 'confirmed'
+    ), 0)
+    FROM invoices i WHERE i.id = ${payment.invoiceId}
+  )`
+
+  const updated =
+    decision === 'approve'
+      ? await db
+          .update(payments)
+          .set({
+            status: 'confirmed',
+            confirmedAt: getCurrentDateTimeInKathmandu(),
+          })
+          .where(and(isPending, fitsBalance))
+          .returning({ id: payments.id })
+      : await db
+          .update(payments)
+          .set({ status: 'rejected' })
+          .where(isPending)
+          .returning({ id: payments.id })
+
+  if (updated.length === 0) {
+    const current = await db.query.payments.findFirst({
+      where: eq(payments.id, payment.id),
+    })
+    throw new Error(
+      current?.status === 'pending_verification'
+        ? 'This transfer is more than the invoice still owes. Check whether it was already recorded as a cash payment.'
+        : 'This payment has already been approved or rejected.',
+    )
+  }
+
+  return await recalculateInvoiceStatus(db, payment.invoiceId)
 }

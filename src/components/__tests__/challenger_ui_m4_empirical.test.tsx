@@ -356,6 +356,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           activeLeasesCount: 4,
           overdueInvoicesCount: 1,
         },
+        pendingTransfers: [],
         invoices: [
           {
             id: 'inv-1',

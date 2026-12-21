@@ -5,8 +5,11 @@
 
 import { createServerFn } from '@tanstack/react-start'
 import { landlordAuthMiddleware } from '#/middleware/auth'
-import { recordCashPaymentSchema } from '#/schemas/payments'
-import { recordCashPayment } from '#/lib/payments.server'
+import {
+  recordCashPaymentSchema,
+  verifyPaymentSchema,
+} from '#/schemas/payments'
+import { recordCashPayment, verifyPayment } from '#/lib/payments.server'
 
 /**
  * Server function endpoint to record a manual cash payment against an invoice.
@@ -24,4 +27,21 @@ export const recordCashPaymentFn = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     const { db, landlordId } = context
     return await recordCashPayment(db, landlordId, data)
+  })
+
+/**
+ * Server function endpoint to approve or reject a payment awaiting verification.
+ *
+ * @param data - The payment and the landlord's decision.
+ * @returns The invoice's new status.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the payment is not found, already decided, or exceeds the remaining balance.
+ */
+export const verifyPaymentFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(verifyPaymentSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await verifyPayment(db, landlordId, data.paymentId, data.decision)
   })

@@ -30,3 +30,11 @@ export const recordCashPaymentSchema = z.object({
     .optional()
     .nullable(),
 })
+
+/** Validation schema for approving or rejecting a payment awaiting verification. */
+export const verifyPaymentSchema = z.object({
+  /** UUID of the payment being verified */
+  paymentId: z.string().min(1, 'Payment is required'),
+  /** Outcome of the landlord's check */
+  decision: z.enum(['approve', 'reject']),
+})

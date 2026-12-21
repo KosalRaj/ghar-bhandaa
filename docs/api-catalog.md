@@ -58,6 +58,7 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Invoices    │ `addInvoiceChargeFn`     │ POST    │ landlordAuth         │ addCharge      │
 │ Invoices    │ `getDashboardData`       │ GET     │ landlordAuth         │ None           │
 │ Payments    │ `recordCashPaymentFn`    │ POST    │ landlordAuth         │ recordPayment  │
+│ Payments    │ `verifyPaymentFn`        │ POST    │ landlordAuth         │ verifyPayment  │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
 ```
 
@@ -536,6 +537,16 @@ Aggregates landlord KPI metrics and provides a summary list of recent invoices.
       period: string
       createdAt: string
     }>
+    pendingTransfers: Array<{
+      id: string
+      invoiceId: string
+      amount: number // in paisa
+      bankRef: string | null
+      createdAt: string
+      period: string
+      tenantName: string
+      roomName: string
+    }>
   }>
   ```
 - **Accounting Accuracy (INV-01 Fix)**: Calculates outstanding balance per invoice:
@@ -544,6 +555,18 @@ Aggregates landlord KPI metrics and provides a summary list of recent invoices.
 ---
 
 ### 2.7 Payments Domain (`src/server/payments.functions.ts`)
+
+#### `verifyPaymentFn`
+
+Approves or rejects a payment in `pending_verification`, then recalculates the invoice status. A decision is final.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`verifyPaymentSchema`)**: `paymentId` and `decision` (`'approve' | 'reject'`).
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws if the payment is missing or belongs to another landlord, was already decided, or would exceed the invoice's remaining balance.
+
+---
 
 #### `recordCashPaymentFn`
 

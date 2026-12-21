@@ -6,13 +6,18 @@ import {
 } from '#/server/invoices.functions'
 import { getLeases } from '#/server/leases.functions'
 import { formatNpr } from '#/lib/money'
-import { getTodayInKathmandu, addDaysInKathmandu } from '#/lib/dates'
+import {
+  addDaysInKathmandu,
+  formatDateInKathmandu,
+  getTodayInKathmandu,
+} from '#/lib/dates'
 import {
   PageHeader,
   RegistryFrame,
   StatusBadge,
   useRegistry,
 } from '#/components/portal/registry'
+import { VerifyTransferActions } from '#/components/portal/VerifyTransferActions'
 import { Card, CardPanel } from '#/components/ui/card'
 import {
   Meter,
@@ -82,6 +87,7 @@ export const Route = createFileRoute('/_authed/dashboard')({
     return {
       stats: dashboard.stats,
       invoices: dashboard.invoices,
+      pendingTransfers: dashboard.pendingTransfers,
       leases: leasesList.filter((l) => l.status === 'active'),
     }
   },
@@ -123,7 +129,7 @@ function StatCard({
 }
 
 function DashboardPage() {
-  const { stats, invoices, leases } = Route.useLoaderData()
+  const { stats, invoices, leases, pendingTransfers } = Route.useLoaderData()
   const router = useRouter()
 
   // Filtering State
@@ -323,6 +329,49 @@ function DashboardPage() {
           </dl>
         </CardPanel>
       </Card>
+
+      {pendingTransfers.length > 0 && (
+        <Card>
+          <CardPanel className="p-5">
+            <h2 className="text-sm font-semibold">Transfers to verify</h2>
+            <p className="text-sm text-muted-foreground">
+              Match each transfer with your bank statement before approving it.
+            </p>
+            <ul className="mt-3 divide-y">
+              {pendingTransfers.map((transfer) => (
+                <li
+                  key={transfer.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <Link
+                      to="/invoices/$invoiceId"
+                      params={{ invoiceId: transfer.invoiceId }}
+                      className="text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      {transfer.tenantName}, {transfer.period}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      {transfer.roomName}, received{' '}
+                      {formatDateInKathmandu(transfer.createdAt)}
+                      {transfer.bankRef && `, ref ${transfer.bankRef}`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatNpr(transfer.amount)}
+                    </span>
+                    <VerifyTransferActions
+                      payment={transfer}
+                      tenantName={transfer.tenantName}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </CardPanel>
+        </Card>
+      )}
 
       <RegistryFrame
         title="Invoices"

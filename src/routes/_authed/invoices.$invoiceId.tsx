@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '#/components/ui/table'
 import { AddChargeDialog } from '#/components/portal/AddChargeDialog'
+import { VerifyTransferActions } from '#/components/portal/VerifyTransferActions'
 import { StatusBadge } from '#/components/portal/registry'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
@@ -328,9 +329,17 @@ function InvoiceDetailsPage() {
                           ? `Confirmed ${formatDateInKathmandu(p.confirmedAt)}`
                           : `Received ${formatDateInKathmandu(p.createdAt)}`}
                       </div>
-                      {p.gatewayRef && (
+                      {(p.gatewayRef || p.bankRef) && (
                         <div className="text-muted-foreground mt-0.5">
-                          Ref: {p.gatewayRef}
+                          Ref: {p.gatewayRef || p.bankRef}
+                        </div>
+                      )}
+                      {p.status === 'pending_verification' && (
+                        <div className="mt-3">
+                          <VerifyTransferActions
+                            payment={p}
+                            tenantName={tenant?.name ?? 'the tenant'}
+                          />
                         </div>
                       )}
                     </div>

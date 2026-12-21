@@ -21,6 +21,7 @@ const mockDashboardLoaderData: any = {
     activeLeasesCount: 4,
     overdueInvoicesCount: 1,
   },
+  pendingTransfers: [],
   invoices: [
     {
       id: 'inv-1',
@@ -125,6 +126,10 @@ vi.mock('#/lib/auth-client', () => ({
 vi.mock('#/server/invoices.functions', () => ({
   getDashboardData: vi.fn(),
   createManualInvoiceFn: vi.fn(async () => ({ success: true, invoiceId: 'inv-new-999' })),
+}))
+
+vi.mock('#/server/payments.functions', () => ({
+  verifyPaymentFn: vi.fn(),
 }))
 
 vi.mock('#/server/leases.functions', () => ({
