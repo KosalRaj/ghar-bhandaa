@@ -62,3 +62,9 @@ export const addInvoiceChargeSchema = invoiceLineItemInputSchema.extend({
   /** Category of the charge */
   kind: z.enum(['utility', 'adjustment']),
 })
+
+/** Validation schema for cancelling a charge on an invoice. */
+export const cancelInvoiceChargeSchema = z.object({
+  /** UUID of the line item to cancel */
+  chargeId: z.string().min(1, 'Charge is required'),
+})

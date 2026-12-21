@@ -13,8 +13,13 @@ import { getPlatformProxy } from 'wrangler'
 import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
 import { runDailyBilling } from '../billing.server'
-import { addInvoiceCharge, createManualInvoice } from '../invoices.server'
-import { recordPayment, verifyPayment } from '../payments.server'
+import {
+  addInvoiceCharge,
+  cancelInvoiceCharge,
+  createManualInvoice,
+} from '../invoices.server'
+import { cancellationId, markCancelled } from '../cancellations'
+import { cancelPayment, recordPayment, verifyPayment } from '../payments.server'
 
 // Runs against a real, throwaway D1 database built from the project's migrations.
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>
@@ -473,5 +478,140 @@ describe('verifyPayment', () => {
       verifyPayment(db, 'someone-else', 'transfer', 'approve'),
     ).rejects.toThrow('Payment not found or access denied')
     expect(await paymentStatuses()).toEqual(['pending_verification'])
+  })
+})
+
+describe('cancelling charges and payments', () => {
+  beforeEach(async () => {
+    await addLease('lease')
+    await db.insert(schema.invoices).values({
+      ...base,
+      id: 'invoice',
+      leaseId: 'lease',
+      tenantId: 'tenant',
+      period: '2026-03',
+      amount: 1200_00,
+      dueDate: '2999-01-01',
+      updatedAt: createdAt,
+    })
+    await db.insert(schema.invoiceLineItems).values([
+      {
+        id: 'rent',
+        invoiceId: 'invoice',
+        description: 'Rent',
+        amount: 1000_00,
+        kind: 'rent',
+      },
+      {
+        id: 'water',
+        invoiceId: 'invoice',
+        description: 'Water',
+        amount: 200_00,
+        kind: 'utility',
+      },
+    ])
+  })
+
+  const pay = (amountNpr: number) =>
+    recordPayment(db as any, 'landlord', { invoiceId: 'invoice', amountNpr })
+  const getInvoice = async () => (await db.select().from(schema.invoices))[0]
+  const getItems = () => db.select().from(schema.invoiceLineItems)
+
+  it('takes a cancelled charge off the total and keeps the original', async () => {
+    expect(await cancelInvoiceCharge(db, 'landlord', 'water')).toBe('unpaid')
+    expect((await getInvoice()).amount).toBe(1000_00)
+    const items = await getItems()
+    expect(items.find((i) => i.id === 'water')?.amount).toBe(200_00)
+    expect(
+      markCancelled(items)
+        .map((i) => [i.id, i.cancelled])
+        .sort(),
+    ).toEqual([
+      ['rent', false],
+      ['water', true],
+    ])
+  })
+
+  it('settles the invoice when the rest is already paid', async () => {
+    await pay(1000)
+    expect(await cancelInvoiceCharge(db, 'landlord', 'water')).toBe('paid')
+  })
+
+  it('refuses to cancel a charge that has been paid for', async () => {
+    await pay(1000.01)
+    await expect(cancelInvoiceCharge(db, 'landlord', 'water')).rejects.toThrow(
+      'already paid more',
+    )
+    expect((await getInvoice()).amount).toBe(1200_00)
+    expect(await getItems()).toHaveLength(2)
+  })
+
+  it('cancels a charge only once, even at the same moment', async () => {
+    const results = await Promise.allSettled([
+      cancelInvoiceCharge(db, 'landlord', 'water'),
+      cancelInvoiceCharge(db, 'landlord', 'water'),
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    expect((await getInvoice()).amount).toBe(1000_00)
+  })
+
+  it('makes a cancelled payment owed again, and allows it to be re-entered', async () => {
+    const paymentId = await pay(1200)
+    expect((await getInvoice()).status).toBe('paid')
+    expect(await cancelPayment(db, 'landlord', paymentId)).toBe('unpaid')
+    await pay(1200)
+    expect((await getInvoice()).status).toBe('paid')
+  })
+
+  it('cancels a payment only once, even at the same moment', async () => {
+    const paymentId = await pay(500)
+    const results = await Promise.allSettled([
+      cancelPayment(db, 'landlord', paymentId),
+      cancelPayment(db, 'landlord', paymentId),
+    ])
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ])
+    expect(await db.select().from(schema.payments)).toHaveLength(2)
+  })
+
+  it('refuses entries that cannot be cancelled', async () => {
+    const paymentId = await pay(500)
+    await cancelPayment(db, 'landlord', paymentId)
+    await cancelInvoiceCharge(db, 'landlord', 'water')
+    await db.insert(schema.payments).values(
+      (['khalti', 'bank_transfer'] as const).map((method) => ({
+        ...base,
+        id: method,
+        invoiceId: 'invoice',
+        tenantId: 'tenant',
+        amount: 1_00,
+        method,
+        status: method === 'khalti' ? 'confirmed' : 'pending_verification',
+      })),
+    )
+    for (const id of ['khalti', 'bank_transfer', cancellationId(paymentId)]) {
+      await expect(cancelPayment(db, 'landlord', id)).rejects.toThrow(
+        'Only confirmed cash and bank transfer',
+      )
+    }
+    await expect(
+      cancelInvoiceCharge(db, 'landlord', cancellationId('water')),
+    ).rejects.toThrow('Charge not found')
+  })
+
+  it("refuses another landlord's entries", async () => {
+    const paymentId = await pay(500)
+    await expect(
+      cancelInvoiceCharge(db, 'someone-else', 'water'),
+    ).rejects.toThrow('access denied')
+    await expect(cancelPayment(db, 'someone-else', paymentId)).rejects.toThrow(
+      'access denied',
+    )
+    expect((await getInvoice()).amount).toBe(1200_00)
   })
 })

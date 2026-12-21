@@ -8,9 +8,14 @@ import { createServerFn } from '@tanstack/react-start'
 import { landlordAuthMiddleware } from '#/middleware/auth'
 import {
   addInvoiceChargeSchema,
+  cancelInvoiceChargeSchema,
   createManualInvoiceSchema,
 } from '#/schemas/invoices'
-import { addInvoiceCharge, createManualInvoice } from '#/lib/invoices.server'
+import {
+  addInvoiceCharge,
+  cancelInvoiceCharge,
+  createManualInvoice,
+} from '#/lib/invoices.server'
 import {
   invoices,
   tenants,
@@ -153,6 +158,23 @@ export const addInvoiceChargeFn = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     const { db, landlordId } = context
     return await addInvoiceCharge(db, landlordId, data)
+  })
+
+/**
+ * Server function endpoint to cancel a charge on an invoice.
+ *
+ * @param data - The charge to cancel.
+ * @returns The invoice's new status.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the charge is not found, already cancelled, or already paid for.
+ */
+export const cancelInvoiceChargeFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(cancelInvoiceChargeSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await cancelInvoiceCharge(db, landlordId, data.chargeId)
   })
 
 /**

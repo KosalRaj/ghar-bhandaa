@@ -7,6 +7,7 @@
 import type { Database, getDB } from '#/db/index'
 import { payments, invoices } from '#/db/schema'
 import { eq, and, sql } from 'drizzle-orm'
+import { cancellationId } from './cancellations'
 import { nprToPaisa, formatNpr } from './money'
 import { getCurrentDateTimeInKathmandu } from './dates'
 import { recalculateInvoiceStatus } from './invoices.server'
@@ -193,6 +194,65 @@ export async function verifyPayment(
         ? 'This transfer is more than the invoice still owes. Check whether it was already recorded as a cash payment.'
         : 'This payment has already been approved or rejected.',
     )
+  }
+
+  return await recalculateInvoiceStatus(db, payment.invoiceId)
+}
+
+/**
+ * Cancels a confirmed cash or bank transfer payment by adding an offsetting entry.
+ *
+ * @param db - D1-backed database client.
+ * @param landlordId - UUID of the authenticated landlord.
+ * @param paymentId - UUID of the payment to cancel.
+ * @returns The invoice's new status.
+ * @throws Error if the payment does not exist or does not belong to `landlordId`.
+ * @throws Error if the payment is not a confirmed cash or bank transfer payment, or has already
+ * been cancelled.
+ *
+ * @remarks
+ * Wallet payments are excluded, because reversing one needs a refund from the gateway.
+ */
+export async function cancelPayment(
+  db: ReturnType<typeof getDB>,
+  landlordId: string,
+  paymentId: string,
+): Promise<string> {
+  const payment = await db.query.payments.findFirst({
+    where: and(eq(payments.id, paymentId), eq(payments.landlordId, landlordId)),
+  })
+  if (!payment) {
+    throw new Error('Payment not found or access denied')
+  }
+  if (
+    payment.status !== 'confirmed' ||
+    payment.amount <= 0 ||
+    !['cash', 'bank_transfer'].includes(payment.method)
+  ) {
+    throw new Error(
+      'Only confirmed cash and bank transfer payments can be cancelled.',
+    )
+  }
+
+  const now = getCurrentDateTimeInKathmandu()
+  const inserted = await db
+    .insert(payments)
+    .values({
+      id: cancellationId(payment.id),
+      landlordId,
+      invoiceId: payment.invoiceId,
+      tenantId: payment.tenantId,
+      amount: -payment.amount,
+      method: payment.method,
+      status: 'confirmed',
+      bankRef: payment.bankRef,
+      createdAt: now,
+      confirmedAt: now,
+    })
+    .onConflictDoNothing({ target: payments.id })
+    .returning({ id: payments.id })
+  if (inserted.length === 0) {
+    throw new Error('This payment has already been cancelled.')
   }
 
   return await recalculateInvoiceStatus(db, payment.invoiceId)

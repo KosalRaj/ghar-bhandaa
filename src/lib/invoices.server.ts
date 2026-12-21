@@ -7,6 +7,7 @@
 import type { Database, getDB } from '#/db/index'
 import { invoices, invoiceLineItems, payments, leases } from '#/db/schema'
 import { eq, and, sql } from 'drizzle-orm'
+import { cancellationId } from './cancellations'
 import { nprToPaisa } from './money'
 import { getTodayInKathmandu, getCurrentDateTimeInKathmandu } from './dates'
 
@@ -262,4 +263,78 @@ export async function addInvoiceCharge(
   ])
 
   return await recalculateInvoiceStatus(db, invoice.id)
+}
+
+/**
+ * Cancels a charge by adding an offsetting line item, then updates the invoice.
+ *
+ * @param db - D1-backed database client.
+ * @param landlordId - UUID of the authenticated landlord.
+ * @param chargeId - UUID of the line item to cancel.
+ * @returns The invoice's new status.
+ * @throws Error if the charge does not exist or does not belong to `landlordId`.
+ * @throws Error if the charge has already been cancelled.
+ * @throws Error if the tenant has already paid more than the new total.
+ *
+ * @remarks
+ * The checks are part of the insert, and the total is the sum of the line items, so a refused
+ * or repeated cancellation changes nothing.
+ */
+export async function cancelInvoiceCharge(
+  db: ReturnType<typeof getDB>,
+  landlordId: string,
+  chargeId: string,
+): Promise<string> {
+  const owned = await db
+    .select({ invoiceId: invoiceLineItems.invoiceId })
+    .from(invoiceLineItems)
+    .innerJoin(invoices, eq(invoiceLineItems.invoiceId, invoices.id))
+    .where(
+      and(
+        eq(invoiceLineItems.id, chargeId),
+        eq(invoices.landlordId, landlordId),
+        sql`${invoiceLineItems.amount} > 0`,
+      ),
+    )
+  if (owned.length === 0) {
+    throw new Error('Charge not found or access denied')
+  }
+  const { invoiceId } = owned[0]
+
+  const offsetId = cancellationId(chargeId)
+  const [inserted] = await db.batch([
+    db
+      .insert(invoiceLineItems)
+      .select(
+        sql`SELECT ${offsetId}, c.invoice_id, 'Cancelled: ' || c.description, -c.amount, c.kind
+          FROM invoice_line_items c
+          JOIN invoices i ON i.id = c.invoice_id
+          WHERE c.id = ${chargeId}
+            AND NOT EXISTS (SELECT 1 FROM invoice_line_items x WHERE x.id = ${offsetId})
+            AND i.amount - c.amount >= COALESCE((
+              SELECT SUM(p.amount) FROM payments p
+              WHERE p.invoice_id = i.id AND p.status = 'confirmed'
+            ), 0)`,
+      )
+      .returning({ id: invoiceLineItems.id }),
+    db
+      .update(invoices)
+      .set({
+        amount: sql`(SELECT SUM(l.amount) FROM invoice_line_items l WHERE l.invoice_id = ${invoiceId})`,
+      })
+      .where(eq(invoices.id, invoiceId)),
+  ])
+
+  if (inserted.length === 0) {
+    const existing = await db.query.invoiceLineItems.findFirst({
+      where: eq(invoiceLineItems.id, offsetId),
+    })
+    throw new Error(
+      existing
+        ? 'This charge has already been cancelled.'
+        : 'The tenant has already paid more than the invoice would then total. Cancel the payment first if it was a mistake.',
+    )
+  }
+
+  return await recalculateInvoiceStatus(db, invoiceId)
 }

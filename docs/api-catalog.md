@@ -56,9 +56,11 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Invoices    │ `getInvoiceDetails`      │ GET     │ landlordAuth         │ `z.object`     │
 │ Invoices    │ `createManualInvoiceFn`  │ POST    │ landlordAuth         │ createInvoice  │
 │ Invoices    │ `addInvoiceChargeFn`     │ POST    │ landlordAuth         │ addCharge      │
+│ Invoices    │ `cancelInvoiceChargeFn`  │ POST    │ landlordAuth         │ cancelCharge   │
 │ Invoices    │ `getDashboardData`       │ GET     │ landlordAuth         │ None           │
 │ Payments    │ `recordPaymentFn`        │ POST    │ landlordAuth         │ recordPayment  │
 │ Payments    │ `verifyPaymentFn`        │ POST    │ landlordAuth         │ verifyPayment  │
+│ Payments    │ `cancelPaymentFn`        │ POST    │ landlordAuth         │ cancelPayment  │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
 ```
 
@@ -510,6 +512,18 @@ Adds a utility or adjustment charge to an existing invoice, raises its total, an
 
 ---
 
+#### `cancelInvoiceChargeFn`
+
+Cancels a charge by adding a line item with the opposite amount (id `cancel:<charge id>`), then updates the total and status. The original line item is never changed.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`cancelInvoiceChargeSchema`)**: `chargeId`.
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws if the charge is missing or belongs to another landlord, was already cancelled, or if confirmed payments exceed the new total.
+
+---
+
 #### `getDashboardData`
 
 Aggregates landlord KPI metrics and provides a summary list of recent invoices.
@@ -555,6 +569,18 @@ Aggregates landlord KPI metrics and provides a summary list of recent invoices.
 ---
 
 ### 2.7 Payments Domain (`src/server/payments.functions.ts`)
+
+#### `cancelPaymentFn`
+
+Cancels a confirmed cash or bank transfer payment by adding a payment with the opposite amount (id `cancel:<payment id>`), then recalculates the invoice status. No money is refunded.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`cancelPaymentSchema`)**: `paymentId`.
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws if the payment is missing or belongs to another landlord, was already cancelled, is not confirmed, or was made through a wallet.
+
+---
 
 #### `verifyPaymentFn`
 

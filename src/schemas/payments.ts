@@ -48,3 +48,9 @@ export const verifyPaymentSchema = z.object({
   /** Outcome of the landlord's check */
   decision: z.enum(['approve', 'reject']),
 })
+
+/** Validation schema for cancelling a recorded payment. */
+export const cancelPaymentSchema = z.object({
+  /** UUID of the payment to cancel */
+  paymentId: z.string().min(1, 'Payment is required'),
+})

@@ -84,9 +84,7 @@ export function AddChargeDialog({ invoiceId }: { invoiceId: string }) {
         <DialogPopup className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add Charge</DialogTitle>
-            <DialogDescription>
-              Adds to the invoice total. Charges cannot be removed later.
-            </DialogDescription>
+            <DialogDescription>Adds to the invoice total.</DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="contents">

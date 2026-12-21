@@ -2,6 +2,7 @@ import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getInvoiceDetails } from '#/server/invoices.functions'
 import { recordPaymentFn } from '#/server/payments.functions'
+import { markCancelled } from '#/lib/cancellations'
 import { formatNpr } from '#/lib/money'
 import { formatDateInKathmandu, getTodayInKathmandu } from '#/lib/dates'
 import { cn } from '#/lib/utils'
@@ -14,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
+import { CancelEntryButton } from '#/components/portal/CancelEntryButton'
 import { AddChargeDialog } from '#/components/portal/AddChargeDialog'
 import { VerifyTransferActions } from '#/components/portal/VerifyTransferActions'
 import { StatusBadge } from '#/components/portal/registry'
@@ -248,21 +250,49 @@ function InvoiceDetailsPage() {
                     <TableHead>Description</TableHead>
                     <TableHead className="hidden sm:table-cell">Type</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="w-8 px-0">
+                      <span className="sr-only">Actions</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {lineItems.map((item) => (
-                    <TableRow key={item.id}>
+                  {markCancelled(lineItems).map((item) => (
+                    <TableRow
+                      key={item.id}
+                      className={cn(item.cancelled && 'text-muted-foreground')}
+                    >
                       <TableCell className="font-medium whitespace-normal">
-                        {item.description}
+                        <span className={cn(item.cancelled && 'line-through')}>
+                          {item.description}
+                        </span>
+                        {item.cancelled && (
+                          <span className="block text-xs font-normal">
+                            Cancelled
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="hidden sm:table-cell">
                         <Badge variant="outline" className="capitalize text-xs">
                           {item.kind}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right font-semibold">
+                      <TableCell
+                        className={cn(
+                          'text-right font-semibold',
+                          item.cancelled && 'line-through',
+                        )}
+                      >
                         {formatNpr(item.amount)}
+                      </TableCell>
+                      <TableCell className="w-8 px-0 text-right">
+                        {!item.cancelled && (
+                          <CancelEntryButton
+                            type="charge"
+                            id={item.id}
+                            name={item.description}
+                            amount={item.amount}
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -272,6 +302,7 @@ function InvoiceDetailsPage() {
                     <TableCell className="text-right text-foreground text-base">
                       {formatNpr(invoice.amount)}
                     </TableCell>
+                    <TableCell className="w-8 px-0" />
                   </TableRow>
                 </TableBody>
               </Table>
@@ -338,7 +369,7 @@ function InvoiceDetailsPage() {
             </CardTitle>
             <div className="flex flex-col gap-3">
               {payments.length > 0 ? (
-                payments.map((p) => (
+                markCancelled(payments).map((p) => (
                   <div
                     key={p.id}
                     className="flex justify-between items-start text-xs border-b pb-3 last:border-0"
@@ -366,11 +397,35 @@ function InvoiceDetailsPage() {
                         </div>
                       )}
                     </div>
-                    <div className="text-right">
-                      <div className="font-semibold text-foreground text-sm">
-                        {formatNpr(p.amount)}
+                    <div className="flex items-start gap-1">
+                      <div className="text-right">
+                        <div
+                          className={cn(
+                            'font-semibold text-sm',
+                            p.cancelled
+                              ? 'text-muted-foreground line-through'
+                              : 'text-foreground',
+                          )}
+                        >
+                          {formatNpr(p.amount)}
+                        </div>
+                        <StatusBadge
+                          status={p.cancelled ? 'cancelled' : p.status}
+                        />
                       </div>
-                      <StatusBadge status={p.status} />
+                      {p.status === 'confirmed' &&
+                        !p.cancelled &&
+                        (p.method === 'cash' ||
+                          p.method === 'bank_transfer') && (
+                          <CancelEntryButton
+                            type="payment"
+                            id={p.id}
+                            name={
+                              p.method === 'cash' ? 'Cash' : 'Bank transfer'
+                            }
+                            amount={p.amount}
+                          />
+                        )}
                     </div>
                   </div>
                 ))
@@ -390,8 +445,7 @@ function InvoiceDetailsPage() {
           <DialogHeader>
             <DialogTitle>Record Payment</DialogTitle>
             <DialogDescription>
-              Record money you have already received from the tenant. This
-              cannot be undone.
+              Record money you have already received from the tenant.
             </DialogDescription>
           </DialogHeader>
 

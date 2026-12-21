@@ -5,8 +5,16 @@
 
 import { createServerFn } from '@tanstack/react-start'
 import { landlordAuthMiddleware } from '#/middleware/auth'
-import { recordPaymentSchema, verifyPaymentSchema } from '#/schemas/payments'
-import { recordPayment, verifyPayment } from '#/lib/payments.server'
+import {
+  cancelPaymentSchema,
+  recordPaymentSchema,
+  verifyPaymentSchema,
+} from '#/schemas/payments'
+import {
+  cancelPayment,
+  recordPayment,
+  verifyPayment,
+} from '#/lib/payments.server'
 
 /**
  * Server function endpoint to record a cash or bank transfer payment against an invoice.
@@ -41,4 +49,21 @@ export const verifyPaymentFn = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     const { db, landlordId } = context
     return await verifyPayment(db, landlordId, data.paymentId, data.decision)
+  })
+
+/**
+ * Server function endpoint to cancel a confirmed cash or bank transfer payment.
+ *
+ * @param data - The payment to cancel.
+ * @returns The invoice's new status.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the payment is not found, already cancelled, or cannot be cancelled.
+ */
+export const cancelPaymentFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(cancelPaymentSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await cancelPayment(db, landlordId, data.paymentId)
   })

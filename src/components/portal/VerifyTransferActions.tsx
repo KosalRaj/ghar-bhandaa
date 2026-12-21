@@ -78,7 +78,7 @@ export function VerifyTransferActions({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {approving
-                ? `Check that ${amount} from ${tenantName} has reached your bank account. It will count towards the invoice, and this cannot be undone.`
+                ? `Check that ${amount} from ${tenantName} has reached your bank account. It will then count towards the invoice.`
                 : `${amount} from ${tenantName} will not count towards the invoice, and this cannot be undone. The tenant is not notified.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
