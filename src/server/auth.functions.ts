@@ -7,28 +7,31 @@ import { createServerFn } from '@tanstack/react-start'
 import { getRequestHeaders } from '@tanstack/react-start/server'
 import { getAuth } from '#/lib/auth'
 import { getDB } from '#/db/index'
-import { landlords } from '#/db/schema'
+import { landlords, user } from '#/db/schema'
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { env as cfEnv } from 'cloudflare:workers'
 import { getCurrentDateTimeInKathmandu } from '#/lib/dates'
-import { assertSignupAllowed } from '#/lib/signup-limit.server'
+import { assertNetworkAllowed } from '#/lib/rate-limit.server'
 
 /**
  * Registers a new landlord account.
  *
  * @remarks
  * Execution workflow:
- * 1. Creates a Better Auth user account via `signUpEmail`.
+ * 1. Creates a Better Auth user account via `signUpEmail`, which emails a confirmation link.
  * 2. Inserts a corresponding row in the `landlords` table within a transactional boundary.
  * 3. Invariant: `landlords.id` matches `user.id` 1:1.
+ *
+ * If the email already has an account, nothing is created and its owner is emailed instead. The
+ * response is the same, so sign-up does not reveal who has an account.
  *
  * @param data.name - Full name of the landlord.
  * @param data.email - Valid unique email address.
  * @param data.password - Password (8 to 128 characters).
  * @param data.phone - Optional contact phone number.
  * @returns An object `{ success: true }` upon successful registration.
- * @throws Error if the visitor's network signs up too often, the email is already in use, or database insertion fails.
+ * @throws Error if the visitor's network signs up too often, or database insertion fails.
  */
 export const registerLandlord = createServerFn({ method: 'POST' })
   .inputValidator(
@@ -45,7 +48,7 @@ export const registerLandlord = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     const env =
       (context as any).cloudflare?.env || (context as any).env || cfEnv
-    await assertSignupAllowed(env, getRequestHeaders())
+    await assertNetworkAllowed(env, getRequestHeaders(), 'signup')
 
     const auth = getAuth(env)
     const db = getDB(env.DB)
@@ -58,9 +61,11 @@ export const registerLandlord = createServerFn({ method: 'POST' })
       },
     })
 
-    if (!signUpRes.user.id) {
-      throw new Error('Failed to create user account')
-    }
+    // For an email that already has an account, Better Auth returns a made-up user.
+    const created = await db.query.user.findFirst({
+      where: eq(user.id, signUpRes.user.id),
+    })
+    if (!created) return { success: true }
 
     try {
       await db.insert(landlords).values({
@@ -74,6 +79,24 @@ export const registerLandlord = createServerFn({ method: 'POST' })
       throw new Error(err?.message || 'Failed to initialize landlord profile')
     }
 
+    return { success: true }
+  })
+
+/**
+ * Emails a link to choose a new password, if the address has an account.
+ *
+ * @returns `{ success: true }` whether or not the account exists.
+ * @throws Error if the visitor's network asks too often.
+ */
+export const requestPasswordReset = createServerFn({ method: 'POST' })
+  .inputValidator(
+    z.object({ email: z.string().email('Invalid email address') }),
+  )
+  .handler(async ({ data, context }) => {
+    const env =
+      (context as any).cloudflare?.env || (context as any).env || cfEnv
+    await assertNetworkAllowed(env, getRequestHeaders(), 'reset')
+    await getAuth(env).api.requestPasswordReset({ body: { email: data.email } })
     return { success: true }
   })
 

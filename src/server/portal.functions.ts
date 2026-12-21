@@ -50,6 +50,7 @@ export const getInviteFn = createServerFn({ method: 'POST' })
 /**
  * Accepts an invite as the signed-in user, or creates a login when `password` is given.
  *
+ * @returns `confirmEmail` is true for a new login, which must confirm its email before signing in.
  * @throws Error if the invite is invalid, or the signed-in email is not the invited one.
  */
 export const acceptInviteFn = createServerFn({ method: 'POST' })
@@ -78,6 +79,13 @@ export const acceptInviteFn = createServerFn({ method: 'POST' })
       }
       userId = sessionRes.user.id
     } else if (data.password) {
+      // Better Auth returns a made-up user for an email that already has an account.
+      const account = await db.query.user.findFirst({
+        where: eq(user.email, email),
+      })
+      if (account) {
+        throw new Error('This email already has a login. Reload to sign in.')
+      }
       const signUp = await auth.api.signUpEmail({
         body: { email, password: data.password, name: invite.tenantName },
       })
@@ -87,7 +95,7 @@ export const acceptInviteFn = createServerFn({ method: 'POST' })
     }
 
     await acceptTenantInvite(db, data.token, userId)
-    return { success: true }
+    return { success: true, confirmEmail: !sessionRes }
   })
 
 /** Whether the current request may open the tenant portal. Used by the route guard. */

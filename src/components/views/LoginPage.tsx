@@ -1,6 +1,14 @@
 import { useState } from 'react'
 import { useNavigate, Link } from '@tanstack/react-router'
-import { AlertCircle, Mail, Lock, Eye, EyeOff, LogIn } from 'lucide-react'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  LogIn,
+} from 'lucide-react'
 import { authClient } from '#/lib/auth-client'
 import { Field, FieldLabel } from '#/components/ui/field'
 import {
@@ -12,7 +20,27 @@ import { Button } from '#/components/ui/button'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { AuthLayout } from '#/components/AuthLayout'
 
-export function LoginPage() {
+export type LoginNotice = 'confirmed' | 'password-changed' | 'link-expired'
+
+const NOTICES: Record<
+  LoginNotice,
+  { variant: 'success' | 'warning'; text: string }
+> = {
+  confirmed: {
+    variant: 'success',
+    text: 'Your email is confirmed. Sign in to continue.',
+  },
+  'password-changed': {
+    variant: 'success',
+    text: 'Your password was changed. Sign in with the new one.',
+  },
+  'link-expired': {
+    variant: 'warning',
+    text: 'That link no longer works. Sign in and we will send you a new one.',
+  },
+}
+
+export function LoginPage({ notice }: { notice?: LoginNotice }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,7 +75,11 @@ export function LoginPage() {
             navigate({ to: '/' })
           },
           onError: (ctx) => {
-            setError(ctx.error.message || 'Invalid email or password')
+            setError(
+              ctx.error.code === 'EMAIL_NOT_VERIFIED'
+                ? `Confirm your email first. Open the link we sent to ${email}.`
+                : ctx.error.message || 'Invalid email or password',
+            )
             triggerShake()
           },
         },
@@ -67,6 +99,16 @@ export function LoginPage() {
       shaking={isShaking}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        {notice && !error && (
+          <Alert variant={NOTICES[notice].variant}>
+            {NOTICES[notice].variant === 'success' ? (
+              <CheckCircle2 />
+            ) : (
+              <AlertCircle />
+            )}
+            <AlertDescription>{NOTICES[notice].text}</AlertDescription>
+          </Alert>
+        )}
         {error && (
           <Alert variant="error">
             <AlertCircle className="size-4" />
@@ -96,7 +138,15 @@ export function LoginPage() {
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="login-password">Password</FieldLabel>
+          <div className="flex w-full items-center justify-between">
+            <FieldLabel htmlFor="login-password">Password</FieldLabel>
+            <Link
+              to="/forgot-password"
+              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <InputGroup>
             <InputGroupAddon align="inline-start">
               <Lock

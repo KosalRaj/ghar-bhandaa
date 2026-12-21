@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Link } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   AlertCircle,
   User,
@@ -20,9 +20,9 @@ import {
 import { Button } from '#/components/ui/button'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { AuthLayout } from '#/components/AuthLayout'
+import { CheckEmail } from '#/components/CheckEmail'
 
 export function SignupPage() {
-  const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -30,6 +30,7 @@ export function SignupPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [sent, setSent] = useState(false)
   const [isShaking, setIsShaking] = useState(false)
 
   const triggerShake = () => {
@@ -51,13 +52,21 @@ export function SignupPage() {
       await registerLandlord({
         data: { name, email, password, phone: phone || null },
       })
-      navigate({ to: '/login' })
+      setSent(true)
     } catch (err: any) {
       setError(err?.message || 'Failed to register landlord. Please try again.')
       triggerShake()
     } finally {
       setLoading(false)
     }
+  }
+
+  if (sent) {
+    return (
+      <CheckEmail
+        description={`We sent a link to ${email}. Open it to confirm your email, then sign in.`}
+      />
+    )
   }
 
   return (

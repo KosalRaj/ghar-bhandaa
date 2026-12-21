@@ -103,8 +103,18 @@ Registers a new landlord account by creating a Better Auth user identity and ins
 - **Error Modes**:
   - `400 Bad Request`: Invalid email format or password outside 8 to 128 characters.
   - `Error`: More than about 5 sign-up attempts in a minute from one network.
-  - `Error`: Duplicate email address already registered.
+  - None for an email that already has an account. Nothing is created, and its owner is emailed instead.
   - `Error`: Cloudflare D1 database unavailable.
+
+---
+
+#### `requestPasswordReset`
+
+Emails a link to `/reset-password`, which works for 1 hour. Returns `{ success: true }` whether or not the address has an account.
+
+- **Method**: `POST`
+- **Authorization**: Public, about 5 per minute from one network
+- **Input Schema**: `z.object({ email: z.string().email() })`
 
 ---
 
@@ -642,7 +652,7 @@ Records a cash or bank transfer payment the landlord has already received, and u
 A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which returns a secret token for `/invite/<token>`. The token works once, expires after 7 days, and only its SHA-256 hash is stored. `removeTenantAccessFn` (`tenantId`) ends access and cancels an unused invite.
 
 - **`getInviteFn`** (`token`): describes the invite, or returns `null` if it is invalid or expired.
-- **`acceptInviteFn`** (`token`, optional `password`): links the signed-in user, or creates a login when a password is given. The signed-in email must be the invited one.
+- **`acceptInviteFn`** (`token`, optional `password`): links the signed-in user, or creates a login when a password is given. The signed-in email must be the invited one. Returns `confirmEmail: true` for a new login, which must confirm its email before signing in.
 - **`getPortalOverviewFn`**: the tenant's invoices and payments.
 - **`getPortalInvoiceFn`** (`id`): one invoice with its charges and payments. Throws `'Invoice not found'` for anyone else's invoice.
 - **`submitTransferFn`** (`invoiceId`, `amountNpr`, `bankRef`): reports a bank transfer as `pending_verification`. Throws if it exceeds the balance left after confirmed and pending payments.
@@ -659,7 +669,7 @@ A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which ret
 
 ## 3. Public Better Auth REST Endpoints (`/api/auth/*`)
 
-Better Auth handles authentication via standard HTTP endpoints served at `src/routes/api/auth/$.ts`. Its sign-up endpoint is turned off: accounts are created by `registerLandlord` and tenant invites.
+Better Auth handles authentication via standard HTTP endpoints served at `src/routes/api/auth/$.ts`. Its endpoints for signing up, requesting a password reset and resending a confirmation are turned off; the app does these through server functions, which limit how often they run.
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────┐

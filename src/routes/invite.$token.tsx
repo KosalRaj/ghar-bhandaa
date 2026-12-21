@@ -1,7 +1,8 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { Link, createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { AuthLayout } from '#/components/AuthLayout'
+import { CheckEmail } from '#/components/CheckEmail'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Button } from '#/components/ui/button'
 import { Field, FieldLabel } from '#/components/ui/field'
@@ -28,6 +29,15 @@ function InvitePage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [confirmEmail, setConfirmEmail] = useState(false)
+
+  if (invite && confirmEmail) {
+    return (
+      <CheckEmail
+        description={`Your login is ready. Open the link we sent to ${invite.email} to confirm your email, then sign in.`}
+      />
+    )
+  }
 
   if (!invite) {
     return (
@@ -63,16 +73,25 @@ function InvitePage() {
       }
       if (!signedIn && hasAccount) {
         const res = await authClient.signIn.email({ email, password })
+        if (res.error?.code === 'EMAIL_NOT_VERIFIED') {
+          throw new Error(
+            `Confirm your email first. Open the link we sent to ${email}, then come back to this page.`,
+          )
+        }
         if (res.error) {
           throw new Error(res.error.message || 'Invalid email or password')
         }
       }
-      await acceptInviteFn({
+      const accepted = await acceptInviteFn({
         data: {
           token,
           password: signedIn || hasAccount ? undefined : password,
         },
       })
+      if (accepted.confirmEmail) {
+        setConfirmEmail(true)
+        return
+      }
       // A full page load picks up the new session everywhere.
       window.location.assign('/portal')
     } catch (err: any) {
@@ -123,9 +142,19 @@ function InvitePage() {
                 autoComplete={hasAccount ? 'current-password' : 'new-password'}
               />
               <p className="text-xs text-muted-foreground">
-                {hasAccount
-                  ? 'You already have a login with this email.'
-                  : 'At least 8 characters.'}
+                {hasAccount ? (
+                  <>
+                    You already have a login with this email.{' '}
+                    <Link
+                      to="/forgot-password"
+                      className="font-medium text-foreground underline-offset-4 hover:underline"
+                    >
+                      Forgot password?
+                    </Link>
+                  </>
+                ) : (
+                  'At least 8 characters.'
+                )}
               </p>
             </Field>
           </>

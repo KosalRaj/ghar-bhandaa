@@ -4,8 +4,8 @@
  * the tenant portal, and reporting a bank transfer.
  *
  * @remarks
- * Access is granted by invite link, not by matching email addresses: sign-up does not verify
- * emails, so anyone could register with a tenant's address.
+ * Access is granted by invite link, not by matching email addresses, so a landlord always chooses
+ * who can see a tenant's records.
  */
 
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'

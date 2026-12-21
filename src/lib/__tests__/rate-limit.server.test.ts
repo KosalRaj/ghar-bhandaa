@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { assertSignupAllowed, getNetworkKey } from '#/lib/signup-limit.server'
+import { assertNetworkAllowed, getNetworkKey } from '#/lib/rate-limit.server'
 
 describe('getNetworkKey', () => {
   it('keeps IPv4 addresses separate', () => {
@@ -14,19 +14,23 @@ describe('getNetworkKey', () => {
   })
 })
 
-describe('assertSignupAllowed', () => {
+describe('assertNetworkAllowed', () => {
   const headers = new Headers({ 'cf-connecting-ip': '203.0.113.7' })
 
   it('counts the attempt against the visitor network', async () => {
     const limit = vi.fn().mockResolvedValue({ success: true })
-    await assertSignupAllowed({ SIGNUP_LIMITER: { limit } }, headers)
-    expect(limit).toHaveBeenCalledWith({ key: '203.0.113.7' })
+    await assertNetworkAllowed(
+      { ACCOUNT_LIMITER: { limit } },
+      headers,
+      'signup',
+    )
+    expect(limit).toHaveBeenCalledWith({ key: 'signup:203.0.113.7' })
   })
 
   it('refuses when the limit is reached', async () => {
     const limit = vi.fn().mockResolvedValue({ success: false })
     await expect(
-      assertSignupAllowed({ SIGNUP_LIMITER: { limit } }, headers),
-    ).rejects.toThrow('Too many sign-up attempts')
+      assertNetworkAllowed({ ACCOUNT_LIMITER: { limit } }, headers, 'signup'),
+    ).rejects.toThrow('Too many attempts')
   })
 })

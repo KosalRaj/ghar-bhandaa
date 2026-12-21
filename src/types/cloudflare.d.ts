@@ -18,9 +18,14 @@ interface RateLimit {
 
 interface CloudflareBindings {
   DB: D1Database
-  SIGNUP_LIMITER: RateLimit
+  ACCOUNT_LIMITER: RateLimit
+  EMAIL_LIMITER: RateLimit
+  EMAIL_FROM: string
+  /** Secret. Not set locally, where emails are printed to the terminal instead. */
+  RESEND_API_KEY?: string
 }
 
 declare module 'cloudflare:workers' {
   export const env: CloudflareBindings
+  export function waitUntil(promise: Promise<unknown>): void
 }

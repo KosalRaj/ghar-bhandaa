@@ -1,6 +1,6 @@
 /**
- * @file Sign-up Rate Limit.
- * @description Slows down automated account creation using Cloudflare's rate limiting binding.
+ * @file Account Rate Limit.
+ * @description Slows down automated sign-ups and password reset requests using Cloudflare's rate limiting binding.
  */
 
 /**
@@ -17,19 +17,22 @@ export function getNetworkKey(ip: string): string {
 }
 
 /**
- * Counts a sign-up attempt against the visitor's network.
+ * Counts an attempt against the visitor's network. Each action has its own allowance.
  *
- * @param env - Cloudflare environment holding the `SIGNUP_LIMITER` binding set in `wrangler.jsonc`.
+ * @param env - Cloudflare environment holding the `ACCOUNT_LIMITER` binding set in `wrangler.jsonc`.
  * @param headers - Request headers. Cloudflare sets `cf-connecting-ip`, so visitors cannot fake it.
  * @throws Error if the network has made too many attempts in the last minute.
  */
-export async function assertSignupAllowed(
-  env: Pick<CloudflareBindings, 'SIGNUP_LIMITER'>,
+export async function assertNetworkAllowed(
+  env: Pick<CloudflareBindings, 'ACCOUNT_LIMITER'>,
   headers: Headers,
+  action: 'signup' | 'reset',
 ) {
   const ip = headers.get('cf-connecting-ip') ?? 'unknown'
-  const { success } = await env.SIGNUP_LIMITER.limit({ key: getNetworkKey(ip) })
+  const { success } = await env.ACCOUNT_LIMITER.limit({
+    key: `${action}:${getNetworkKey(ip)}`,
+  })
   if (!success) {
-    throw new Error('Too many sign-up attempts. Wait a minute and try again.')
+    throw new Error('Too many attempts. Wait a minute and try again.')
   }
 }

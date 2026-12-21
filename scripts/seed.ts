@@ -199,7 +199,7 @@ async function seed(db: ReturnType<typeof getDB>) {
       id: landlordId,
       name: DEV_NAME,
       email: DEV_EMAIL,
-      emailVerified: false,
+      emailVerified: true,
       createdAt: now,
       updatedAt: now,
     }),

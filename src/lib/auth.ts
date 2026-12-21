@@ -7,9 +7,13 @@
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { tanstackStartCookies } from 'better-auth/tanstack-start'
-import { env as cfEnv } from 'cloudflare:workers'
+import { getRequestUrl } from '@tanstack/react-start/server'
+import { eq } from 'drizzle-orm'
+import { env as cfEnv, waitUntil } from 'cloudflare:workers'
 import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
+import { sendAccountEmail } from '#/lib/email.server'
+import type { AccountEmail } from '#/lib/email.server'
 
 /**
  * Creates and configures the Better Auth server instance using the provided Cloudflare environment.
@@ -34,6 +38,17 @@ export function getAuth(env?: any) {
     )
   }
   const db = getDB(actualEnv.DB)
+
+  // Sent after the response, so its timing does not reveal which addresses have an account.
+  const send = async (kind: AccountEmail, to: string, path: string) => {
+    const link = new URL(path, getRequestUrl().origin).href
+    waitUntil(
+      sendAccountEmail(actualEnv, kind, to, link).catch((err) =>
+        console.error(`Could not send the ${kind} email:`, err),
+      ),
+    )
+  }
+
   return betterAuth({
     database: drizzleAdapter(db, {
       provider: 'sqlite',
@@ -41,9 +56,43 @@ export function getAuth(env?: any) {
     }),
     emailAndPassword: {
       enabled: true,
+      requireEmailVerification: true,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: ({ user, token }) =>
+        send('reset', user.email, `/reset-password?token=${token}`),
+      onExistingUserSignUp: ({ user }) =>
+        send('existing', user.email, '/forgot-password'),
+      // The reset link was opened from the inbox, so the address is confirmed too. This lets the
+      // real owner take over an account that someone else registered with their address.
+      onPasswordReset: async ({ user }) => {
+        await db
+          .update(schema.user)
+          .set({ emailVerified: true })
+          .where(eq(schema.user.id, user.id))
+      },
     },
-    // Accounts are only created by `registerLandlord`, which is rate limited, and by tenant invites.
-    disabledPaths: ['/sign-up/email'],
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      // Confirming does not sign in: the password may have been chosen by someone else.
+      autoSignInAfterVerification: false,
+      expiresIn: 24 * 60 * 60,
+      sendVerificationEmail: ({ user, token }) =>
+        send(
+          'confirm',
+          user.email,
+          `/api/auth/verify-email?token=${token}&callbackURL=${encodeURIComponent('/login?notice=confirmed')}`,
+        ),
+    },
+    // The app calls these from its own server functions, which limit how often they run.
+    disabledPaths: [
+      '/sign-up/email',
+      '/request-password-reset',
+      '/send-verification-email',
+    ],
+    // Cloudflare sets this header. Visitors can fake the default, `x-forwarded-for`, to avoid the
+    // sign-in limit.
+    advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
     plugins: [tanstackStartCookies()],
   })
 }

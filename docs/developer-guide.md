@@ -193,7 +193,18 @@ Run every command from the project folder. You need a Cloudflare account on the 
 
    Paste the value when asked. If Wrangler offers to create the Worker, answer **yes**. Never commit the secret. Changing it later signs everyone out.
 
-5. **Deploy**:
+5. **Set up email**. New accounts must confirm their email, so nobody can sign in to the live app without this. You need a [Resend](https://resend.com) account and a domain you own.
+   - Add your domain in Resend and create the DNS records it shows you.
+   - In `wrangler.jsonc`, change `EMAIL_FROM` to an address at that domain, and commit the change.
+   - Create an API key in Resend that can only send emails, then store it as a secret:
+
+   ```bash
+   pnpm exec wrangler secret put RESEND_API_KEY
+   ```
+
+   Resend's free plan sends up to 100 emails a day.
+
+6. **Deploy**:
 
    ```bash
    pnpm run deploy
@@ -203,14 +214,16 @@ Run every command from the project folder. You need a Cloudflare account on the 
 
 ### 5.2 Check the Live App
 
-1. Open the address, create your landlord account, and sign in.
+1. Open the address, create your landlord account, open the link you are emailed, and sign in. Also try **Forgot password?**.
 2. Add a property, room, tenant and lease, then raise an invoice.
 3. Invite the tenant from the Tenants page and open the link in a private window.
 4. In the Cloudflare dashboard, open the Worker's settings and confirm that the `0 1 * * *` cron trigger is listed. After 06:45 Nepal time the next day, check its past runs, and check any invoices it raised.
 
-The sign-up page is public, so anyone who finds the address can create a landlord account. Each landlord only sees their own data. Sign-ups are limited to about 5 per minute from one network; change `SIGNUP_LIMITER` in `wrangler.jsonc` to adjust this.
+The sign-up page is public, so anyone who finds the address can create a landlord account. Each landlord only sees their own data. Sign-ups and password resets are each limited to about 5 per minute from one network; change `ACCOUNT_LIMITER` in `wrangler.jsonc` to adjust this.
 
 `pnpm db:seed` only ever writes to the local database, so the live app starts empty.
+
+When you run the app locally without `RESEND_API_KEY`, no email is sent. The link is printed in the terminal running `pnpm dev` instead.
 
 ### 5.3 Later Deployments
 
@@ -234,12 +247,13 @@ pnpm run deploy
   pnpm exec wrangler d1 time-travel restore ghar-bhandaa-db --timestamp="2026-01-31T10:00:00Z"
   ```
 
-| Problem                                      | Likely cause                                                            |
-| :------------------------------------------- | :---------------------------------------------------------------------- |
-| Error 1102 when signing in                   | The account is on the Free plan                                         |
-| `no such table` or `no such column`          | Step 3 was skipped, or a newer migration has not been applied           |
-| Sign-in or sign-up fails with a server error | `BETTER_AUTH_SECRET` is not set                                         |
-| Deploy says the database cannot be found     | `database_id` still has the placeholder value, or is in another account |
+| Problem                                      | Likely cause                                                                                                                    |
+| :------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ |
+| Error 1102 when signing in                   | The account is on the Free plan                                                                                                 |
+| `no such table` or `no such column`          | Step 3 was skipped, or a newer migration has not been applied                                                                   |
+| Sign-in or sign-up fails with a server error | `BETTER_AUTH_SECRET` is not set                                                                                                 |
+| No email arrives                             | Run `wrangler tail` and try again. Usually `RESEND_API_KEY` is missing, or the domain in `EMAIL_FROM` is not verified in Resend |
+| Deploy says the database cannot be found     | `database_id` still has the placeholder value, or is in another account                                                         |
 
 ---
 
