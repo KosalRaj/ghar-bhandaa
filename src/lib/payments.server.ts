@@ -1,6 +1,6 @@
 /**
  * @file Server-Side Payment Operations and Ledger Processing.
- * @description Core business logic for processing cash payments, validating remaining balances,
+ * @description Core business logic for recording and verifying payments, validating remaining balances,
  * and maintaining the append-only payment ledger.
  */
 
@@ -12,23 +12,27 @@ import { getCurrentDateTimeInKathmandu } from './dates'
 import { recalculateInvoiceStatus } from './invoices.server'
 
 /**
- * Input payload for recording a direct cash payment against an invoice.
+ * Input payload for recording a payment the landlord has already received.
  */
-export interface RecordCashPaymentInput {
+export interface RecordPaymentInput {
   /** Target invoice UUID identifier */
   invoiceId: string
-  /** Cash payment amount in Nepalese Rupees (NPR) */
+  /** Amount received in Nepalese Rupees (NPR) */
   amountNpr: number
+  /** How the tenant paid; defaults to cash */
+  method?: 'cash' | 'bank_transfer'
+  /** Bank transfer reference number; ignored for cash */
+  bankRef?: string | null
   /** Optional confirmation timestamp / date string formatted as YYYY-MM-DD or ISO-8601 */
   confirmedAt?: string | null
 }
 
 /**
- * Records an immutable cash payment entry into the payment ledger and updates the invoice status.
+ * Records an immutable cash or bank transfer entry into the payment ledger and updates the invoice status.
  *
  * @param db - The database client instance.
  * @param landlordId - UUID of the authenticated landlord recording the payment.
- * @param input - The validated cash payment input payload.
+ * @param input - The validated payment input payload.
  * @returns The UUID of the newly inserted payment record.
  * @throws Error if the invoice does not exist or access is denied.
  * @throws Error if the payment amount is <= 0.
@@ -38,13 +42,14 @@ export interface RecordCashPaymentInput {
  * Invariants:
  * - Append-Only Ledger: Payments are inserted as new rows and never modified/overwritten.
  * - Balance Protection: Payment amount cannot exceed the calculated remaining balance.
- * - Immediate Confirmation: Cash payments are recorded with `status: 'confirmed'` immediately.
+ * - Immediate Confirmation: The landlord has already received the money, so the payment is
+ *   recorded with `status: 'confirmed'`.
  * - Deterministic Recalculation: Automatically triggers `recalculateInvoiceStatus` within the transaction.
  */
-export async function recordCashPayment(
+export async function recordPayment(
   db: Database,
   landlordId: string,
-  input: RecordCashPaymentInput,
+  input: RecordPaymentInput,
 ) {
   const runner = async (client: any) => {
     const q = client.query || db.query
@@ -86,15 +91,18 @@ export async function recordCashPayment(
     const paymentId = crypto.randomUUID()
     const nowStr = getCurrentDateTimeInKathmandu()
 
-    // Insert Cash Payment (Cash payments are confirmed immediately)
+    const method = input.method ?? 'cash'
+
+    // The landlord confirms receipt by recording it, so no verification step is needed
     await client.insert(payments).values({
       id: paymentId,
       landlordId,
       invoiceId: invoice.id,
       tenantId: invoice.tenantId,
       amount: paymentAmountPaisa,
-      method: 'cash',
+      method,
       status: 'confirmed',
+      bankRef: method === 'bank_transfer' ? input.bankRef || null : null,
       createdAt: nowStr,
       confirmedAt: input.confirmedAt || nowStr,
     })

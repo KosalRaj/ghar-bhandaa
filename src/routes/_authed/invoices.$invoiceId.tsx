@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { getInvoiceDetails } from '#/server/invoices.functions'
-import { recordCashPaymentFn } from '#/server/payments.functions'
+import { recordPaymentFn } from '#/server/payments.functions'
 import { formatNpr } from '#/lib/money'
 import { formatDateInKathmandu, getTodayInKathmandu } from '#/lib/dates'
 import { cn } from '#/lib/utils'
@@ -20,6 +20,13 @@ import { StatusBadge } from '#/components/portal/registry'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
 import { Separator } from '#/components/ui/separator'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '#/components/ui/select'
 import {
   Dialog,
   DialogClose,
@@ -44,14 +51,23 @@ export const Route = createFileRoute('/_authed/invoices/$invoiceId')({
   component: InvoiceDetailsPage,
 })
 
+const PAYMENT_METHODS = [
+  { value: 'cash', label: 'Cash' },
+  { value: 'bank_transfer', label: 'Bank transfer' },
+] as const
+
+type PaymentMethod = (typeof PAYMENT_METHODS)[number]['value']
+
 function InvoiceDetailsPage() {
   const { invoice, tenant, lease, room, property, lineItems, payments } =
     Route.useLoaderData()
   const router = useRouter()
 
-  // Cash payment form states
+  // Payment form states
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [amountNpr, setAmountNpr] = useState(0)
+  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const [bankRef, setBankRef] = useState('')
   const [paymentDate, setPaymentDate] = useState(() => getTodayInKathmandu())
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -68,6 +84,9 @@ function InvoiceDetailsPage() {
     .reduce((acc, p) => acc + p.amount, 0)
   const remainingPaisa = Math.max(0, invoice.amount - totalPaidPaisa)
   const remainingNpr = remainingPaisa / 100
+  const pendingPaisa = payments
+    .filter((p) => p.status === 'pending_verification')
+    .reduce((acc, p) => acc + p.amount, 0)
 
   const triggerShake = () => {
     setIsShaking(false)
@@ -78,6 +97,8 @@ function InvoiceDetailsPage() {
 
   const handleOpenPaymentModal = () => {
     setAmountNpr(remainingNpr)
+    setMethod('cash')
+    setBankRef('')
     setPaymentDate(getTodayInKathmandu())
     setError(null)
     setIsShaking(false)
@@ -105,10 +126,12 @@ function InvoiceDetailsPage() {
     setSubmitting(true)
 
     try {
-      await recordCashPaymentFn({
+      await recordPaymentFn({
         data: {
           invoiceId: invoice.id,
           amountNpr,
+          method,
+          bankRef: method === 'bank_transfer' ? bankRef : undefined,
           confirmedAt: paymentDate,
         },
       })
@@ -122,7 +145,7 @@ function InvoiceDetailsPage() {
       })
       router.invalidate()
     } catch (err: any) {
-      setError(err?.message || 'Failed to record cash payment')
+      setError(err?.message || 'Failed to record payment')
       triggerShake()
     } finally {
       setSubmitting(false)
@@ -206,7 +229,7 @@ function InvoiceDetailsPage() {
               <div className="mt-6">
                 <Button onClick={handleOpenPaymentModal}>
                   <Banknote className="size-4" aria-hidden="true" />
-                  Record Cash Payment
+                  Record Payment
                 </Button>
               </div>
             )}
@@ -361,13 +384,14 @@ function InvoiceDetailsPage() {
         </div>
       </div>
 
-      {/* Record Cash Payment Modal */}
+      {/* Record Payment Modal */}
       <Dialog open={showPaymentModal} onOpenChange={setShowPaymentModal}>
         <DialogPopup className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Record Cash Payment</DialogTitle>
+            <DialogTitle>Record Payment</DialogTitle>
             <DialogDescription>
-              Record an in-person cash payment received from the tenant.
+              Record money you have already received from the tenant. This
+              cannot be undone.
             </DialogDescription>
           </DialogHeader>
 
@@ -378,6 +402,49 @@ function InvoiceDetailsPage() {
                   <AlertCircle />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
+              )}
+
+              {pendingPaisa > 0 && (
+                <Alert variant="warning">
+                  <AlertCircle />
+                  <AlertDescription>
+                    {formatNpr(pendingPaisa)} is already waiting for you to
+                    verify. If this is the same payment, approve it under
+                    Payment history instead.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <Field>
+                <FieldLabel>Payment Method</FieldLabel>
+                <Select
+                  items={PAYMENT_METHODS}
+                  value={method}
+                  onValueChange={(value) => setMethod(value as PaymentMethod)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {PAYMENT_METHODS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              </Field>
+
+              {method === 'bank_transfer' && (
+                <Field>
+                  <FieldLabel>Reference Number (optional)</FieldLabel>
+                  <Input
+                    type="text"
+                    maxLength={100}
+                    value={bankRef}
+                    onChange={(e) => setBankRef(e.target.value)}
+                  />
+                </Field>
               )}
 
               <Field>
@@ -465,8 +532,8 @@ function InvoiceDetailsPage() {
               </DialogTitle>
               <DialogDescription className="text-sm text-muted-foreground mt-1.5">
                 {lastRecordedPaymentPaisa !== null
-                  ? `Successfully collected ${formatNpr(lastRecordedPaymentPaisa)} in cash.`
-                  : 'Cash payment registered and ledger updated.'}
+                  ? `Successfully collected ${formatNpr(lastRecordedPaymentPaisa)} ${method === 'cash' ? 'in cash' : 'by bank transfer'}.`
+                  : 'Payment registered and ledger updated.'}
               </DialogDescription>
             </div>
 

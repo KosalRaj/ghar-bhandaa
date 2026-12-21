@@ -15,7 +15,7 @@ import {
   isPastDateInKathmandu,
   addDaysInKathmandu,
 } from '#/lib/dates'
-import { recordCashPaymentFn } from '#/server/payments.functions'
+import { recordPaymentFn } from '#/server/payments.functions'
 import { endLease } from '#/server/leases.functions'
 
 // Mock TanStack Router
@@ -96,7 +96,7 @@ vi.mock('#/server/tenants.functions', () => ({
 }))
 
 vi.mock('#/server/payments.functions', () => ({
-  recordCashPaymentFn: vi.fn().mockResolvedValue({ id: 'pay-new-uuid' }),
+  recordPaymentFn: vi.fn().mockResolvedValue({ id: 'pay-new-uuid' }),
 }))
 
 describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () => {
@@ -611,7 +611,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         const InvoiceDetailsComponent = (InvoiceDetailsRoute as any).options.component
         render(<InvoiceDetailsComponent />)
 
-        const recordPayBtn = screen.getByRole('button', { name: /record cash payment/i })
+        const recordPayBtn = screen.getByRole('button', { name: /record payment/i })
         expect(recordPayBtn).toBeTruthy()
 
         await act(async () => {
@@ -641,7 +641,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         const shakeWrapper = document.querySelector('.t-input-shake')
         expect(shakeWrapper).toBeTruthy()
         expect(dialog?.textContent).toContain('Payment cannot exceed the remaining balance')
-        expect(recordCashPaymentFn).not.toHaveBeenCalled()
+        expect(recordPaymentFn).not.toHaveBeenCalled()
 
         // 2. Submit valid payment (25,000 NPR)
         await act(async () => {
@@ -653,7 +653,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           await new Promise((r) => setTimeout(r, 20))
         })
 
-        expect(recordCashPaymentFn).toHaveBeenCalledWith({
+        expect(recordPaymentFn).toHaveBeenCalledWith({
           data: expect.objectContaining({
             amountNpr: 25000,
             invoiceId: 'inv-uuid-1',

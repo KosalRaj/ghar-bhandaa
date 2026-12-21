@@ -1,27 +1,37 @@
 /**
  * @file Payment Validation Schemas.
- * @description Zod validation schemas for recording cash payments against outstanding invoices.
+ * @description Zod validation schemas for recording and verifying payments against invoices.
  */
 
 import { z } from 'zod'
 
 /**
- * Validation schema for recording a manual cash payment.
+ * Validation schema for recording a payment the landlord has already received.
  *
  * @remarks
  * Invariants:
  * - `invoiceId`: Non-empty UUID string.
  * - `amountNpr`: Must be positive and restricted to at most 2 decimal places.
+ * - `method`: `'cash'` (default) or `'bank_transfer'`.
+ * - `bankRef`: Optional reference number, only for bank transfers.
  * - `confirmedAt`: Optional date string formatted as `YYYY-MM-DD` or full ISO-8601 timestamp.
  */
-export const recordCashPaymentSchema = z.object({
+export const recordPaymentSchema = z.object({
   /** Target invoice UUID identifier */
   invoiceId: z.string().min(1, 'Invoice is required'),
-  /** Paid cash amount in Nepalese Rupees (NPR) */
+  /** Amount received in Nepalese Rupees (NPR) */
   amountNpr: z
     .number()
     .positive('Payment amount must be positive')
     .multipleOf(0.01, 'Payment amount cannot have more than 2 decimal places'),
+  /** How the tenant paid */
+  method: z.enum(['cash', 'bank_transfer']).default('cash'),
+  /** Reference number from the bank transfer */
+  bankRef: z
+    .string()
+    .trim()
+    .max(100, 'Reference number cannot exceed 100 characters')
+    .optional(),
   /** Optional payment collection date/time */
   confirmedAt: z
     .string()

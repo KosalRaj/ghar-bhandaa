@@ -57,7 +57,7 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Invoices    │ `createManualInvoiceFn`  │ POST    │ landlordAuth         │ createInvoice  │
 │ Invoices    │ `addInvoiceChargeFn`     │ POST    │ landlordAuth         │ addCharge      │
 │ Invoices    │ `getDashboardData`       │ GET     │ landlordAuth         │ None           │
-│ Payments    │ `recordCashPaymentFn`    │ POST    │ landlordAuth         │ recordPayment  │
+│ Payments    │ `recordPaymentFn`        │ POST    │ landlordAuth         │ recordPayment  │
 │ Payments    │ `verifyPaymentFn`        │ POST    │ landlordAuth         │ verifyPayment  │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
 ```
@@ -568,13 +568,13 @@ Approves or rejects a payment in `pending_verification`, then recalculates the i
 
 ---
 
-#### `recordCashPaymentFn`
+#### `recordPaymentFn`
 
-Records an immediate cash payment against an invoice and updates the derived status.
+Records a cash or bank transfer payment the landlord has already received, and updates the derived status.
 
 - **Method**: `POST`
 - **Authorization**: `landlordAuthMiddleware`
-- **Input Schema (`recordCashPaymentSchema`)**:
+- **Input Schema (`recordPaymentSchema`)**:
   ```typescript
   z.object({
     invoiceId: z.string().min(1, 'Invoice ID is required'),
@@ -582,6 +582,8 @@ Records an immediate cash payment against an invoice and updates the derived sta
       .number()
       .positive('Payment amount must be positive')
       .multipleOf(0.01),
+    method: z.enum(['cash', 'bank_transfer']).default('cash'),
+    bankRef: z.string().trim().max(100).optional(), // bank transfers only
     confirmedAt: z.string().optional().nullable(),
   })
   ```
@@ -590,7 +592,7 @@ Records an immediate cash payment against an invoice and updates the derived sta
   - Computes: $\text{remainingPaisa} = \max(0, \text{invoice.amount} - \sum \text{confirmedPayments})$.
   - Throws `'Payment amount exceeds remaining balance of NPR X'` if $\text{paymentAmountPaisa} > \text{remainingPaisa}$.
 - **Side Effects**:
-  - Inserts payment row (`status = 'confirmed'`, `method = 'cash'`).
+  - Inserts payment row (`status = 'confirmed'`, with the chosen `method`).
   - Calls `recalculateInvoiceStatus(tx, invoice.id)` inside transaction.
 
 ---

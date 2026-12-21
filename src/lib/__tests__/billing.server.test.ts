@@ -14,7 +14,7 @@ import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
 import { runDailyBilling } from '../billing.server'
 import { addInvoiceCharge, createManualInvoice } from '../invoices.server'
-import { recordCashPayment, verifyPayment } from '../payments.server'
+import { recordPayment, verifyPayment } from '../payments.server'
 
 // Runs against a real, throwaway D1 database built from the project's migrations.
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>
@@ -307,7 +307,7 @@ describe('addInvoiceCharge', () => {
   it('reopens a paid invoice for the new balance only', async () => {
     const id = await raiseInvoice()
     const pay = (amountNpr: number) =>
-      recordCashPayment(db as any, 'landlord', { invoiceId: id, amountNpr })
+      recordPayment(db as any, 'landlord', { invoiceId: id, amountNpr })
     await pay(12_000.5)
     expect((await db.select().from(schema.invoices))[0].status).toBe('paid')
 
@@ -325,6 +325,48 @@ describe('addInvoiceCharge', () => {
       addInvoiceCharge(db, 'someone-else', electricity(id)),
     ).rejects.toThrow('Invoice not found or access denied')
     expect(await db.select().from(schema.invoiceLineItems)).toHaveLength(1)
+  })
+})
+
+describe('recordPayment by bank transfer', () => {
+  beforeEach(async () => {
+    await addLease('lease')
+    await db.insert(schema.invoices).values({
+      ...base,
+      id: 'invoice',
+      leaseId: 'lease',
+      tenantId: 'tenant',
+      period: '2026-03',
+      amount: 1000_00,
+      dueDate: '2999-01-01',
+      updatedAt: createdAt,
+    })
+  })
+
+  it('confirms the transfer, keeps its reference and settles the invoice', async () => {
+    await recordPayment(db as any, 'landlord', {
+      invoiceId: 'invoice',
+      amountNpr: 1000,
+      method: 'bank_transfer',
+      bankRef: 'NIC-1',
+    })
+    const [payment] = await db.select().from(schema.payments)
+    expect(payment).toMatchObject({
+      method: 'bank_transfer',
+      status: 'confirmed',
+      bankRef: 'NIC-1',
+    })
+    expect((await db.select().from(schema.invoices))[0].status).toBe('paid')
+  })
+
+  it('defaults to cash, without a reference', async () => {
+    await recordPayment(db as any, 'landlord', {
+      invoiceId: 'invoice',
+      amountNpr: 10,
+      bankRef: 'ignored',
+    })
+    const [payment] = await db.select().from(schema.payments)
+    expect(payment).toMatchObject({ method: 'cash', bankRef: null })
   })
 })
 
@@ -395,7 +437,7 @@ describe('verifyPayment', () => {
 
   it('refuses to approve more than is still owed', async () => {
     await addTransfer('transfer', 1000_00)
-    await recordCashPayment(db as any, 'landlord', {
+    await recordPayment(db as any, 'landlord', {
       invoiceId: 'invoice',
       amountNpr: 0.01,
     })

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { recordCashPayment } from '../payments.server'
+import { recordPayment } from '../payments.server'
 import type { Database } from '#/db/index'
 
 interface InvoiceRecord {
@@ -97,7 +97,7 @@ describe('payments.server logic & balance validation invariants', () => {
     })
 
     await expect(
-      recordCashPayment(mockDb as unknown as Database, 'wrong-landlord', {
+      recordPayment(mockDb as unknown as Database, 'wrong-landlord', {
         invoiceId: 'foreign-inv',
         amountNpr: 5000,
       }),
@@ -122,14 +122,14 @@ describe('payments.server logic & balance validation invariants', () => {
     })
 
     await expect(
-      recordCashPayment(mockDb as unknown as Database, 'll-1', {
+      recordPayment(mockDb as unknown as Database, 'll-1', {
         invoiceId: 'inv-1',
         amountNpr: 0,
       }),
     ).rejects.toThrow('Payment amount must be greater than 0')
 
     await expect(
-      recordCashPayment(mockDb as unknown as Database, 'll-1', {
+      recordPayment(mockDb as unknown as Database, 'll-1', {
         invoiceId: 'inv-1',
         amountNpr: -100,
       }),
@@ -166,7 +166,7 @@ describe('payments.server logic & balance validation invariants', () => {
 
     // Attempt to pay 5,000 NPR when only 4,000 NPR is remaining
     await expect(
-      recordCashPayment(mockDb as unknown as Database, 'll-1', {
+      recordPayment(mockDb as unknown as Database, 'll-1', {
         invoiceId: 'inv-10',
         amountNpr: 5000,
       }),
@@ -190,7 +190,7 @@ describe('payments.server logic & balance validation invariants', () => {
       payments: [],
     })
 
-    const paymentId = await recordCashPayment(
+    const paymentId = await recordPayment(
       mockDb as unknown as Database,
       'll-1',
       {
@@ -229,7 +229,7 @@ describe('payments.server logic & balance validation invariants', () => {
       payments: [],
     })
 
-    const paymentId = await recordCashPayment(
+    const paymentId = await recordPayment(
       mockDb as unknown as Database,
       'll-1',
       {
