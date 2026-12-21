@@ -30,7 +30,6 @@ Create a local `.dev.vars` file in the root directory for Cloudflare Worker loca
 ```ini
 # .dev.vars
 BETTER_AUTH_SECRET="super-secret-random-hex-string-at-least-32-chars"
-APP_BASE_URL="http://localhost:3000"
 ```
 
 To generate a secure secret for Better Auth:
@@ -160,70 +159,87 @@ pnpm run format
 
 ## 5. Cloudflare Workers Deployment
 
-The project is compiled with Vite using `@cloudflare/vite-plugin` and deployed serverlessly to Cloudflare Workers.
+Run every command from the project folder. You need a Cloudflare account on the **Workers Paid** plan ($5 per month when this was written). The Free plan allows 10 ms of CPU time per request, and checking a password takes roughly 100 ms, so sign-in is likely to fail there with error 1102.
 
-### 5.1 Cloudflare Resources Configuration (`wrangler.jsonc`)
+### 5.1 First Deployment
 
-```jsonc
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "ghar-bhandaa",
-  "compatibility_date": "2025-09-02",
-  "compatibility_flags": ["nodejs_compat"],
-  "main": "src/worker.ts",
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "ghar-bhandaa-db",
-      "database_id": "<YOUR_D1_DATABASE_ID>",
-      "migrations_dir": "drizzle",
-    },
-  ],
-  "r2_buckets": [
-    {
-      "binding": "PROOFS",
-      "bucket_name": "ghar-bhandaa-proofs",
-      "preview_bucket_name": "ghar-bhandaa-proofs-preview",
-    },
-  ],
-  "triggers": {
-    "crons": ["0 1 * * *"],
-  },
-  "vars": {
-    "APP_BASE_URL": "https://ghar-bhandaa.yourdomain.workers.dev",
-  },
-}
-```
+1. **Log in to Cloudflare**, then check that the right account is shown:
 
-### 5.2 Initial Cloudflare Setup
-
-1. **Log in to Cloudflare**:
    ```bash
-   npx wrangler login
-   ```
-2. **Create Remote D1 Database**:
-   ```bash
-   npx wrangler d1 create ghar-bhandaa-db
-   ```
-   Copy the output `database_id` into `wrangler.jsonc`.
-3. **Create Remote R2 Storage Bucket**:
-   ```bash
-   npx wrangler r2 bucket create ghar-bhandaa-proofs
-   ```
-4. **Set Production Secrets**:
-   ```bash
-   npx wrangler secret put BETTER_AUTH_SECRET
+   pnpm exec wrangler login
+   pnpm exec wrangler whoami
    ```
 
-### 5.3 Building & Deploying
+2. **Create the live database**. If Wrangler offers to update the configuration file, answer **no**:
 
-Build production client and SSR bundles and deploy to Cloudflare Workers:
+   ```bash
+   pnpm exec wrangler d1 create ghar-bhandaa-db
+   ```
+
+   In `wrangler.jsonc`, replace the value of `database_id` with the ID it prints, and commit the change. The ID is not a secret. Leave `preview_database_id` alone: it names your local database, and changing it makes your local data appear to be gone.
+
+3. **Create the tables** in the live database:
+
+   ```bash
+   pnpm run db:migrate:production
+   ```
+
+4. **Set the login secret**. Generate a new one for the live app instead of reusing the one in `.dev.vars`:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   pnpm exec wrangler secret put BETTER_AUTH_SECRET
+   ```
+
+   Paste the value when asked. If Wrangler offers to create the Worker, answer **yes**. Never commit the secret. Changing it later signs everyone out.
+
+5. **Deploy**:
+
+   ```bash
+   pnpm run deploy
+   ```
+
+   Include the word `run`; plain `pnpm deploy` is a different pnpm command. The address of the live app is printed at the end. Wrangler lists the database under its local name (`d1-placeholder-id-for-local-dev`), but it deploys with the real `database_id`.
+
+### 5.2 Check the Live App
+
+1. Open the address, create your landlord account, and sign in.
+2. Add a property, room, tenant and lease, then raise an invoice.
+3. Invite the tenant from the Tenants page and open the link in a private window.
+4. In the Cloudflare dashboard, open the Worker's settings and confirm that the `0 1 * * *` cron trigger is listed. After 06:45 Nepal time the next day, check its past runs, and check any invoices it raised.
+
+The sign-up page is public, so anyone who finds the address can create a landlord account. Each landlord only sees their own data.
+
+`pnpm db:seed` only ever writes to the local database, so the live app starts empty.
+
+### 5.3 Later Deployments
+
+Merging to `main` does not deploy. Migrate first, because new code may need the new columns:
 
 ```bash
+git switch main
+git pull
+pnpm install
+pnpm run db:migrate:production
 pnpm run deploy
 ```
 
-_Behind the scenes_: Executes `pnpm run build && wrangler deploy`.
+### 5.4 When Something Goes Wrong
+
+- **See live errors**: `pnpm exec wrangler tail`
+- **Go back to the previous version of the app**: `pnpm exec wrangler rollback`. This does not undo database changes.
+- **Restore the database**: D1 keeps 30 days of history on the paid plan. The command below replaces all current data, including payments recorded since that time, so note the bookmark it prints; you can restore to it to undo.
+
+  ```bash
+  pnpm exec wrangler d1 time-travel restore ghar-bhandaa-db --timestamp="2026-01-31T10:00:00Z"
+  ```
+
+| Problem                                      | Likely cause                                                            |
+| :------------------------------------------- | :---------------------------------------------------------------------- |
+| Error 1102 when signing in                   | The account is on the Free plan                                         |
+| `no such table` or `no such column`          | Step 3 was skipped, or a newer migration has not been applied           |
+| Sign-in or sign-up fails with a server error | `BETTER_AUTH_SECRET` is not set                                         |
+| Deploy says the database cannot be found     | `database_id` still has the placeholder value, or is in another account |
 
 ---
 
