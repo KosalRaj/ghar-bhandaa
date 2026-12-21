@@ -1,10 +1,20 @@
 import { readFileSync, readdirSync } from 'node:fs'
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
 import { runDailyBilling } from '../billing.server'
-import { createManualInvoice } from '../invoices.server'
+import { addInvoiceCharge, createManualInvoice } from '../invoices.server'
+import { recordCashPayment } from '../payments.server'
 
 // Runs against a real, throwaway D1 database built from the project's migrations.
 let proxy: Awaited<ReturnType<typeof getPlatformProxy<{ DB: D1Database }>>>
@@ -244,5 +254,76 @@ describe('runDailyBilling', () => {
       .map((i) => i.id)
       .sort()
     expect(overdue).toEqual(['late-partial', 'late-unpaid'])
+  })
+})
+
+describe('addInvoiceCharge', () => {
+  const electricity = (invoiceId: string, amountNpr = 850.5) => ({
+    invoiceId,
+    description: 'Electricity (25 units)',
+    amountNpr,
+    kind: 'utility' as const,
+  })
+
+  const raiseInvoice = async () => {
+    await addLease('lease')
+    await runDailyBilling(db)
+    const [invoice] = await db.select().from(schema.invoices)
+    return invoice.id
+  }
+
+  // Bills for the real today, so invoices are not yet overdue.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-03-10T06:00Z') })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('adds the item and raises the total', async () => {
+    const id = await raiseInvoice()
+    expect(await addInvoiceCharge(db, 'landlord', electricity(id))).toBe(
+      'unpaid',
+    )
+    const [invoice] = await db.select().from(schema.invoices)
+    expect(invoice.amount).toBe(1_200_050 + 85_050)
+    const items = await db.select().from(schema.invoiceLineItems)
+    expect(items.map((i) => [i.kind, i.amount]).sort()).toEqual([
+      ['rent', 1_200_050],
+      ['utility', 85_050],
+    ])
+  })
+
+  it('counts two charges added at the same time', async () => {
+    const id = await raiseInvoice()
+    await Promise.all([
+      addInvoiceCharge(db, 'landlord', electricity(id, 100)),
+      addInvoiceCharge(db, 'landlord', electricity(id, 200)),
+    ])
+    const [invoice] = await db.select().from(schema.invoices)
+    expect(invoice.amount).toBe(1_200_050 + 30_000)
+  })
+
+  it('reopens a paid invoice for the new balance only', async () => {
+    const id = await raiseInvoice()
+    const pay = (amountNpr: number) =>
+      recordCashPayment(db as any, 'landlord', { invoiceId: id, amountNpr })
+    await pay(12_000.5)
+    expect((await db.select().from(schema.invoices))[0].status).toBe('paid')
+
+    expect(await addInvoiceCharge(db, 'landlord', electricity(id, 100))).toBe(
+      'partial',
+    )
+    await expect(pay(100.01)).rejects.toThrow('exceeds remaining balance')
+    await pay(100)
+    expect((await db.select().from(schema.invoices))[0].status).toBe('paid')
+  })
+
+  it("refuses another landlord's invoice", async () => {
+    const id = await raiseInvoice()
+    await expect(
+      addInvoiceCharge(db, 'someone-else', electricity(id)),
+    ).rejects.toThrow('Invoice not found or access denied')
+    expect(await db.select().from(schema.invoiceLineItems)).toHaveLength(1)
   })
 })

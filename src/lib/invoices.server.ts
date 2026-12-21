@@ -4,9 +4,9 @@
  * invoice statuses based on confirmed payments and Kathmandu due dates.
  */
 
-import type { Database } from '#/db/index'
+import type { Database, getDB } from '#/db/index'
 import { invoices, invoiceLineItems, payments, leases } from '#/db/schema'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, sql } from 'drizzle-orm'
 import { nprToPaisa } from './money'
 import { getTodayInKathmandu, getCurrentDateTimeInKathmandu } from './dates'
 
@@ -203,4 +203,63 @@ export async function createManualInvoice(
   }
 
   return await runner(db)
+}
+
+/** Input payload for adding a charge to an existing invoice. */
+export interface AddInvoiceChargeInput {
+  /** Target invoice UUID identifier */
+  invoiceId: string
+  /** Description of the charge */
+  description: string
+  /** Amount in Nepalese Rupees (NPR) */
+  amountNpr: number
+  /** Category of the charge */
+  kind: 'utility' | 'adjustment'
+}
+
+/**
+ * Adds a charge, such as electricity, to an invoice that has already been raised.
+ *
+ * @param db - D1-backed database client.
+ * @param landlordId - UUID of the authenticated landlord.
+ * @param input - The validated charge.
+ * @returns The invoice's new status.
+ * @throws Error if the invoice does not exist or does not belong to `landlordId`.
+ *
+ * @remarks
+ * - The line item and new total are written in one `batch`, which D1 runs as a transaction.
+ * - The total is increased in SQL, so two charges added at once both count.
+ * - A paid invoice becomes partial (or overdue) again, because more is now owed.
+ */
+export async function addInvoiceCharge(
+  db: ReturnType<typeof getDB>,
+  landlordId: string,
+  input: AddInvoiceChargeInput,
+): Promise<string> {
+  const invoice = await db.query.invoices.findFirst({
+    where: and(
+      eq(invoices.id, input.invoiceId),
+      eq(invoices.landlordId, landlordId),
+    ),
+  })
+  if (!invoice) {
+    throw new Error('Invoice not found or access denied')
+  }
+
+  const amount = nprToPaisa(input.amountNpr)
+  await db.batch([
+    db.insert(invoiceLineItems).values({
+      id: crypto.randomUUID(),
+      invoiceId: invoice.id,
+      description: input.description,
+      amount,
+      kind: input.kind,
+    }),
+    db
+      .update(invoices)
+      .set({ amount: sql`${invoices.amount} + ${amount}` })
+      .where(eq(invoices.id, invoice.id)),
+  ])
+
+  return await recalculateInvoiceStatus(db, invoice.id)
 }

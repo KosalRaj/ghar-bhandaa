@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '#/components/ui/table'
+import { AddChargeDialog } from '#/components/portal/AddChargeDialog'
 import { StatusBadge } from '#/components/portal/registry'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
@@ -145,7 +146,7 @@ function InvoiceDetailsPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Left column: Invoice Details & Items */}
-        <div className="lg:col-span-2 flex flex-col gap-6">
+        <div className="lg:col-span-2 flex min-w-0 flex-col gap-6">
           {/* Invoice Summary Card */}
           <Card className="p-6 md:p-8">
             <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
@@ -212,25 +213,26 @@ function InvoiceDetailsPage() {
 
           {/* Line Items Card */}
           <Card className="p-6 md:p-8">
-            <CardHeader className="p-0 pb-4">
+            <CardHeader className="flex flex-row items-center justify-between p-0 pb-4">
               <CardTitle className="text-lg">Itemized charges</CardTitle>
+              <AddChargeDialog invoiceId={invoice.id} />
             </CardHeader>
             <CardPanel className="p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Description</TableHead>
-                    <TableHead>Type</TableHead>
+                    <TableHead className="hidden sm:table-cell">Type</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {lineItems.map((item) => (
                     <TableRow key={item.id}>
-                      <TableCell className="font-medium">
+                      <TableCell className="font-medium whitespace-normal">
                         {item.description}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <Badge variant="outline" className="capitalize text-xs">
                           {item.kind}
                         </Badge>
@@ -241,9 +243,8 @@ function InvoiceDetailsPage() {
                     </TableRow>
                   ))}
                   <TableRow className="font-semibold border-t-2">
-                    <TableCell colSpan={2} className="text-right">
-                      Grand Total:
-                    </TableCell>
+                    <TableCell>Grand Total:</TableCell>
+                    <TableCell className="hidden sm:table-cell" />
                     <TableCell className="text-right text-foreground text-base">
                       {formatNpr(invoice.amount)}
                     </TableCell>
@@ -255,7 +256,7 @@ function InvoiceDetailsPage() {
         </div>
 
         {/* Right column: Tenant & Payments history */}
-        <div className="flex flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {/* Tenant Card */}
           <Card className="p-6">
             <CardTitle className="mb-4 flex text-base items-center gap-2">

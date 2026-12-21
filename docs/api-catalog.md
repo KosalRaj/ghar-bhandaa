@@ -55,6 +55,7 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Invoices    │ `getInvoices`            │ GET     │ landlordAuth         │ None           │
 │ Invoices    │ `getInvoiceDetails`      │ GET     │ landlordAuth         │ `z.object`     │
 │ Invoices    │ `createManualInvoiceFn`  │ POST    │ landlordAuth         │ createInvoice  │
+│ Invoices    │ `addInvoiceChargeFn`     │ POST    │ landlordAuth         │ addCharge      │
 │ Invoices    │ `getDashboardData`       │ GET     │ landlordAuth         │ None           │
 │ Payments    │ `recordCashPaymentFn`    │ POST    │ landlordAuth         │ recordPayment  │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
@@ -493,6 +494,18 @@ Creates a manual invoice with itemized line items (rent, utilities, maintenance 
   - Converts line item amounts to paisa.
   - Denormalizes invoice total: `invoices.amount = sum(lineItems.amount)`.
   - Atomically invokes `recalculateInvoiceStatus(tx, invoiceId)`.
+
+---
+
+#### `addInvoiceChargeFn`
+
+Adds a utility or adjustment charge to an existing invoice, raises its total, and recalculates its status. A paid invoice becomes `partial` or `overdue` again.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`addInvoiceChargeSchema`)**: `invoiceId`, `description`, `amountNpr` (positive, at most 2 decimals), and `kind` (`'utility' | 'adjustment'`).
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws `'Invoice not found or access denied'` if the invoice does not exist or belongs to another landlord.
 
 ---
 

@@ -246,7 +246,7 @@ On each cron trigger execution, the worker:
 
 The job is `runDailyBilling` in `src/lib/billing.server.ts`, called by the `scheduled` handler in `src/worker.ts`. Rules worth knowing:
 
-- Invoices are due 7 days after they are raised and contain one line item, the monthly rent.
+- Invoices are due 7 days after they are raised and contain one line item, the monthly rent. Landlords add utilities with **Add Charge** on the invoice page.
 - A month the landlord already invoiced by hand is skipped.
 - Billing days missed in the last 3 days are caught up on the next run.
 - A lease is never billed for a billing day before it was entered, nor on or after its end date.

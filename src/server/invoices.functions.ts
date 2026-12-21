@@ -6,8 +6,11 @@
 
 import { createServerFn } from '@tanstack/react-start'
 import { landlordAuthMiddleware } from '#/middleware/auth'
-import { createManualInvoiceSchema } from '#/schemas/invoices'
-import { createManualInvoice } from '#/lib/invoices.server'
+import {
+  addInvoiceChargeSchema,
+  createManualInvoiceSchema,
+} from '#/schemas/invoices'
+import { addInvoiceCharge, createManualInvoice } from '#/lib/invoices.server'
 import {
   invoices,
   tenants,
@@ -133,6 +136,23 @@ export const createManualInvoiceFn = createServerFn({ method: 'POST' })
   .handler(async ({ data, context }) => {
     const { db, landlordId } = context
     return await createManualInvoice(db, landlordId, data)
+  })
+
+/**
+ * Server function endpoint to add a charge to an existing invoice.
+ *
+ * @param data - The validated charge.
+ * @returns The invoice's new status.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the invoice is not found or unauthorized.
+ */
+export const addInvoiceChargeFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(addInvoiceChargeSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await addInvoiceCharge(db, landlordId, data)
   })
 
 /**
