@@ -208,7 +208,7 @@ Run every command from the project folder. You need a Cloudflare account on the 
 3. Invite the tenant from the Tenants page and open the link in a private window.
 4. In the Cloudflare dashboard, open the Worker's settings and confirm that the `0 1 * * *` cron trigger is listed. After 06:45 Nepal time the next day, check its past runs, and check any invoices it raised.
 
-The sign-up page is public, so anyone who finds the address can create a landlord account. Each landlord only sees their own data.
+The sign-up page is public, so anyone who finds the address can create a landlord account. Each landlord only sees their own data. Sign-ups are limited to about 5 per minute from one network; change `SIGNUP_LIMITER` in `wrangler.jsonc` to adjust this.
 
 `pnpm db:seed` only ever writes to the local database, so the live app starts empty.
 

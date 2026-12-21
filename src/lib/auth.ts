@@ -42,6 +42,8 @@ export function getAuth(env?: any) {
     emailAndPassword: {
       enabled: true,
     },
+    // Accounts are only created by `registerLandlord`, which is rate limited, and by tenant invites.
+    disabledPaths: ['/sign-up/email'],
     plugins: [tanstackStartCookies()],
   })
 }

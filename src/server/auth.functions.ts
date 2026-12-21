@@ -12,6 +12,7 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { env as cfEnv } from 'cloudflare:workers'
 import { getCurrentDateTimeInKathmandu } from '#/lib/dates'
+import { assertSignupAllowed } from '#/lib/signup-limit.server'
 
 /**
  * Registers a new landlord account.
@@ -24,23 +25,28 @@ import { getCurrentDateTimeInKathmandu } from '#/lib/dates'
  *
  * @param data.name - Full name of the landlord.
  * @param data.email - Valid unique email address.
- * @param data.password - Password (min 6 characters).
+ * @param data.password - Password (8 to 128 characters).
  * @param data.phone - Optional contact phone number.
  * @returns An object `{ success: true }` upon successful registration.
- * @throws Error if email is already in use or database insertion fails.
+ * @throws Error if the visitor's network signs up too often, the email is already in use, or database insertion fails.
  */
 export const registerLandlord = createServerFn({ method: 'POST' })
   .inputValidator(
     z.object({
       name: z.string().min(1, 'Name is required'),
       email: z.string().email('Invalid email address'),
-      password: z.string().min(6, 'Password must be at least 6 characters'),
+      password: z
+        .string()
+        .min(8, 'Password must be at least 8 characters')
+        .max(128, 'Password must be at most 128 characters'),
       phone: z.string().optional().nullable(),
     }),
   )
   .handler(async ({ data, context }) => {
     const env =
       (context as any).cloudflare?.env || (context as any).env || cfEnv
+    await assertSignupAllowed(env, getRequestHeaders())
+
     const auth = getAuth(env)
     const db = getDB(env.DB)
 

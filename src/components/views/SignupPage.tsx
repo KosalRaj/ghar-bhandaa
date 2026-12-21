@@ -151,6 +151,8 @@ export function SignupPage() {
               id="signup-password"
               type={showPassword ? 'text' : 'password'}
               required
+              minLength={8}
+              maxLength={128}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
@@ -174,7 +176,7 @@ export function SignupPage() {
             </InputGroupAddon>
           </InputGroup>
           <p className="text-xs text-muted-foreground">
-            Use at least 6 characters.
+            Use at least 8 characters.
           </p>
         </Field>
 

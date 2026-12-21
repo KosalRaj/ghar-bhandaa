@@ -89,7 +89,10 @@ Registers a new landlord account by creating a Better Auth user identity and ins
   z.object({
     name: z.string().min(1, 'Name is required'),
     email: z.string().email('Invalid email address'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128, 'Password must be at most 128 characters'),
     phone: z.string().optional().nullable(),
   })
   ```
@@ -98,7 +101,8 @@ Registers a new landlord account by creating a Better Auth user identity and ins
   - Creates Better Auth user in `user` and `account` tables.
   - Inserts row in `landlords` table with `id = user.id`.
 - **Error Modes**:
-  - `400 Bad Request`: Invalid email format or password $< 6$ characters.
+  - `400 Bad Request`: Invalid email format or password outside 8 to 128 characters.
+  - `Error`: More than about 5 sign-up attempts in a minute from one network.
   - `Error`: Duplicate email address already registered.
   - `Error`: Cloudflare D1 database unavailable.
 
@@ -655,7 +659,7 @@ A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which ret
 
 ## 3. Public Better Auth REST Endpoints (`/api/auth/*`)
 
-Better Auth handles authentication via standard HTTP endpoints served at `src/routes/api/auth/$.ts`:
+Better Auth handles authentication via standard HTTP endpoints served at `src/routes/api/auth/$.ts`. Its sign-up endpoint is turned off: accounts are created by `registerLandlord` and tenant invites.
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────┐
@@ -663,7 +667,6 @@ Better Auth handles authentication via standard HTTP endpoints served at `src/ro
 ├─────────────────────────┬────────┬────────────────────────────────────────────────┤
 │ Endpoint                │ Method │ Description                                    │
 ├─────────────────────────┼────────┼────────────────────────────────────────────────┤
-│ `/api/auth/sign-up/email`│ POST   │ Registers user with email & password           │
 │ `/api/auth/sign-in/email`│ POST   │ Authenticates user & sets session cookie       │
 │ `/api/auth/sign-out`     │ POST   │ Revokes session and removes cookie             │
 │ `/api/auth/get-session`  │ GET    │ Returns active session and user profile        │

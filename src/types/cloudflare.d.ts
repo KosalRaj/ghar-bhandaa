@@ -12,8 +12,13 @@ interface D1Result<T = unknown> {
   meta: Record<string, any>
 }
 
+interface RateLimit {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>
+}
+
 interface CloudflareBindings {
   DB: D1Database
+  SIGNUP_LIMITER: RateLimit
 }
 
 declare module 'cloudflare:workers' {
