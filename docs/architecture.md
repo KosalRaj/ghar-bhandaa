@@ -143,12 +143,12 @@ sequenceDiagram
     ServerFn-->>Guard: { authenticated: true, landlord }
     Guard-->>Router: Allow Navigation
 
-    User->>ServerFn: Invoke Action (e.g. recordCashPaymentFn)
+    User->>ServerFn: Invoke Action (e.g. recordPaymentFn)
     ServerFn->>MW: Execute Function Middleware
     MW->>Auth: Verify Session Headers
     MW->>D1: Verify Landlord Profile
     MW-->>ServerFn: Inject { env, db, user, landlordId }
-    ServerFn->>Domain: recordCashPayment(db, landlordId, input)
+    ServerFn->>Domain: recordPayment(db, landlordId, input)
 
     rect rgb(240, 248, 255)
         Note over Domain,D1: Atomic Database Transaction
@@ -243,6 +243,9 @@ erDiagram
         text email UK
         text name
         text phone
+        text bank_name
+        text bank_account_name
+        text bank_account_number
         text created_at "ISO-8601 string"
     }
 
@@ -272,6 +275,7 @@ erDiagram
         text email "UK with landlord_id"
         text phone
         text notes
+        text user_id FK "set when an invite is accepted"
         text created_at "ISO-8601 string"
     }
 
@@ -320,6 +324,7 @@ erDiagram
         text status "initiated | pending_verification | confirmed | rejected | failed"
         text gateway_ref UK
         text bank_ref
+        text rejection_reason
         text proof_object_key "R2 bucket key"
         text created_at "ISO-8601 string"
         text confirmed_at "ISO-8601 string"
@@ -367,7 +372,7 @@ The `ghar-bhandaa` domain engine enforces 10 strict architectural invariants:
 
 - The `payments` table operates as an immutable financial ledger. Rows are never updated (except initial status transitions from pending to confirmed) and **never deleted**.
 - Deleting an invoice or tenant with existing payment records is blocked by foreign key constraints.
-- **Rule**: The server function `recordCashPayment` enforces that payment amounts must be strictly positive ($> 0$) and cannot exceed the remaining balance ($\le \text{invoice.amount} - \sum \text{confirmed payments}$). Cash overpayments are rejected.
+- **Rule**: The server function `recordPayment` enforces that payment amounts must be strictly positive ($> 0$) and cannot exceed the remaining balance ($\le \text{invoice.amount} - \sum \text{confirmed payments}$). Cash overpayments are rejected.
 
 ### 4. Deterministic Invoice Status State Machine
 
@@ -408,7 +413,7 @@ The `ghar-bhandaa` domain engine enforces 10 strict architectural invariants:
 - **Relational Integrity**:
   - `createRoom` validates that the specified `propertyId` belongs to `context.landlordId`.
   - `createLease` validates that both `roomId` and `tenantId` belong to `context.landlordId`.
-  - `recordCashPayment` and `createManualInvoice` validate invoice and lease ownership.
+  - `recordPayment` and `createManualInvoice` validate invoice and lease ownership.
   - Multi-landlord tenant email support is achieved via a composite unique index `(landlord_id, email)` on the `tenants` table.
 
 ### 6. Idempotent Invoice Generation
@@ -418,7 +423,7 @@ The `ghar-bhandaa` domain engine enforces 10 strict architectural invariants:
 
 ### 7. Transactional Integrity for Multi-Entity Mutations
 
-- Multi-row operations (`createManualInvoice`, `recordCashPayment`, `registerLandlord`) are wrapped in `db.transaction(async (tx) => { ... })`.
+- Multi-row operations (`createManualInvoice`, `recordPayment`, `registerLandlord`) are wrapped in `db.transaction(async (tx) => { ... })`.
 - If any operation fails (such as line-item insertion or status recalculation), the entire operation rolls back cleanly.
 
 ### 8. Private R2 Proof Storage

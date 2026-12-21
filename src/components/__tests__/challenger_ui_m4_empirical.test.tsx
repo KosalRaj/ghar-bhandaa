@@ -4,7 +4,7 @@ import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import Header from '../Header'
-import LandlordHeader from '../LandlordHeader'
+import PortalShell from '../portal/PortalShell'
 import { Route as DashboardRoute } from '#/routes/_authed/dashboard'
 import { Route as LeasesRoute } from '#/routes/_authed/leases'
 import { Route as InvoiceDetailsRoute } from '#/routes/_authed/invoices.$invoiceId'
@@ -15,7 +15,7 @@ import {
   isPastDateInKathmandu,
   addDaysInKathmandu,
 } from '#/lib/dates'
-import { recordCashPaymentFn } from '#/server/payments.functions'
+import { recordPaymentFn } from '#/server/payments.functions'
 import { endLease } from '#/server/leases.functions'
 
 // Mock TanStack Router
@@ -96,7 +96,7 @@ vi.mock('#/server/tenants.functions', () => ({
 }))
 
 vi.mock('#/server/payments.functions', () => ({
-  recordCashPaymentFn: vi.fn().mockResolvedValue({ id: 'pay-new-uuid' }),
+  recordPaymentFn: vi.fn().mockResolvedValue({ id: 'pay-new-uuid' }),
 }))
 
 describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () => {
@@ -271,7 +271,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
       })
     })
 
-    describe('LandlordHeader Responsive Layout', () => {
+    describe('PortalShell Responsive Layout', () => {
       it('renders desktop navigation and landlord details in md:flex containers', () => {
         vi.mocked(authClient.useSession).mockReturnValue({
           data: {
@@ -285,10 +285,10 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           error: null,
         } as any)
 
-        const { container } = render(<LandlordHeader />)
+        const { container } = render(<PortalShell />)
 
         // Desktop nav links container
-        const desktopNav = container.querySelector('div.hidden.md\\:flex.items-center.gap-x-5')
+        const desktopNav = container.querySelector('[data-slot="sidebar-content"]')
         expect(desktopNav).toBeTruthy()
         expect(desktopNav?.textContent).toContain('Dashboard')
         expect(desktopNav?.textContent).toContain('Properties')
@@ -297,7 +297,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         expect(desktopNav?.textContent).toContain('Leases')
 
         // Desktop user info & sign out
-        const desktopUser = container.querySelectorAll('div.hidden.md\\:flex')[1]
+        const desktopUser = container.querySelector('[data-slot="sidebar-footer"]')!
         expect(desktopUser).toBeTruthy()
         expect(desktopUser.textContent).toContain('Ram Bahadur')
         expect(desktopUser.textContent).toContain('Sign Out')
@@ -316,7 +316,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           error: null,
         } as any)
 
-        const { container } = render(<LandlordHeader />)
+        const { container } = render(<PortalShell />)
         const mobileTrigger = container.querySelector('button[data-slot="drawer-trigger"]')
         expect(mobileTrigger).toBeTruthy()
 
@@ -356,6 +356,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           activeLeasesCount: 4,
           overdueInvoicesCount: 1,
         },
+        pendingTransfers: [],
         invoices: [
           {
             id: 'inv-1',
@@ -508,7 +509,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         const LeasesComponent = (LeasesRoute as any).options.component
         const { container } = render(<LeasesComponent />)
 
-        const endLeaseBtn = container.querySelector('button.text-destructive')
+        const endLeaseBtn = container.querySelector('button.text-destructive-foreground')
         expect(endLeaseBtn).toBeTruthy()
 
         await act(async () => {
@@ -610,7 +611,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         const InvoiceDetailsComponent = (InvoiceDetailsRoute as any).options.component
         render(<InvoiceDetailsComponent />)
 
-        const recordPayBtn = screen.getByRole('button', { name: /record cash payment/i })
+        const recordPayBtn = screen.getByRole('button', { name: /record payment/i })
         expect(recordPayBtn).toBeTruthy()
 
         await act(async () => {
@@ -640,7 +641,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
         const shakeWrapper = document.querySelector('.t-input-shake')
         expect(shakeWrapper).toBeTruthy()
         expect(dialog?.textContent).toContain('Payment cannot exceed the remaining balance')
-        expect(recordCashPaymentFn).not.toHaveBeenCalled()
+        expect(recordPaymentFn).not.toHaveBeenCalled()
 
         // 2. Submit valid payment (25,000 NPR)
         await act(async () => {
@@ -652,7 +653,7 @@ describe('Challenger UI M4 — Global Adversarial Empirical Stress Suite', () =>
           await new Promise((r) => setTimeout(r, 20))
         })
 
-        expect(recordCashPaymentFn).toHaveBeenCalledWith({
+        expect(recordPaymentFn).toHaveBeenCalledWith({
           data: expect.objectContaining({
             amountNpr: 25000,
             invoiceId: 'inv-uuid-1',

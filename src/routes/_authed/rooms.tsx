@@ -3,13 +3,19 @@ import { useState } from 'react'
 import { getRooms, createRoom, updateRoom } from '#/server/rooms.functions'
 import { getProperties } from '#/server/properties.functions'
 import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '#/components/ui/card'
-import { Badge } from '#/components/ui/badge'
+  PageHeader,
+  RegistryFrame,
+  StatusBadge,
+  useRegistry,
+} from '#/components/portal/registry'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -33,7 +39,6 @@ import {
 } from '#/components/ui/select'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Switch } from '#/components/ui/switch'
-import { cn } from '#/lib/utils'
 import {
   Empty,
   EmptyContent,
@@ -43,7 +48,7 @@ import {
   EmptyTitle,
 } from '#/components/ui/empty'
 import { toastManager } from '#/components/ui/toast'
-import { DoorOpen, Plus, Edit2, AlertCircle, Layers } from 'lucide-react'
+import { AlertCircle, DoorOpen, Pencil, Plus } from 'lucide-react'
 
 export const Route = createFileRoute('/_authed/rooms')({
   loader: async () => {
@@ -57,6 +62,11 @@ export const Route = createFileRoute('/_authed/rooms')({
 function RoomsPage() {
   const { rooms, properties } = Route.useLoaderData()
   const router = useRouter()
+  const registry = useRegistry(
+    rooms,
+    (r) =>
+      `${r.name} ${r.propertyName} ${r.floor ?? ''} ${r.description ?? ''}`,
+  )
 
   // Modal / Form States
   const [showAddModal, setShowAddModal] = useState(false)
@@ -168,89 +178,32 @@ function RoomsPage() {
   const isModalOpen = showAddModal || editingRoom !== null
 
   return (
-    <div className="page-wrap flex flex-col gap-8">
-      {/* Heading */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <span className="island-kicker">Assets</span>
-          <h1 className="display-title text-3xl font-bold tracking-tight text-[var(--sea-ink)]">
-            Rooms Registry
-          </h1>
-        </div>
-        <Button
-          onClick={() => {
-            resetForm()
-            setShowAddModal(true)
-          }}
-          className="self-start md:self-auto rounded-full"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Add Room
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Rooms"
+        description="Rentable units across all of your properties."
+        action={
+          <Button
+            onClick={() => {
+              resetForm()
+              setShowAddModal(true)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            Add Room
+          </Button>
+        }
+      />
 
-      {/* Grid List */}
-      {rooms.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {rooms.map((room, index) => (
-            <Card
-              key={room.id}
-              className={cn(
-                'rounded-3xl border-[var(--line)] flex flex-col justify-between hover:shadow-md transition-shadow stagger-item',
-                `stagger-${(index % 6) + 1}`,
-              )}
-            >
-              <CardHeader className="p-6">
-                <div className="flex justify-between items-start gap-2 mb-2">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 rounded-xl bg-[var(--palm)]/15 text-[var(--palm)]">
-                      <DoorOpen className="size-5" aria-hidden="true" />
-                    </div>
-                    <CardTitle className="text-lg font-bold text-[var(--sea-ink)]">
-                      Room {room.name}
-                    </CardTitle>
-                  </div>
-                  <Badge
-                    variant={room.isActive ? 'success' : 'error'}
-                    className="font-bold uppercase text-[10px]"
-                  >
-                    {room.isActive ? 'Active' : 'Inactive'}
-                  </Badge>
-                </div>
-                <CardDescription className="text-xs font-semibold text-[var(--lagoon-deep)] mb-1">
-                  Property: {room.propertyName}
-                </CardDescription>
-                {room.floor && (
-                  <div className="flex items-center gap-1 text-xs text-[var(--sea-ink-soft)] font-medium mb-2">
-                    <Layers className="size-3.5" aria-hidden="true" />
-                    Floor: {room.floor}
-                  </div>
-                )}
-                {room.description && (
-                  <p className="text-xs text-[var(--sea-ink-soft)] italic mt-2 line-clamp-2">
-                    "{room.description}"
-                  </p>
-                )}
-              </CardHeader>
-              <CardFooter className="flex justify-end border-t border-[var(--line)] p-4 bg-muted/20 rounded-b-3xl">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => startEdit(room)}
-                  className="rounded-full text-xs"
-                >
-                  <Edit2 className="size-3.5" aria-hidden="true" />
-                  Edit Room
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card className="rounded-3xl border-[var(--line)] p-8">
+      <RegistryFrame
+        title="All rooms"
+        description="Only active rooms can be assigned to a new lease."
+        searchPlaceholder="Search by room or property"
+        registry={registry}
+        empty={
           <Empty>
             <EmptyMedia variant="icon">
-              <DoorOpen className="text-muted-foreground" />
+              <DoorOpen aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader>
               <EmptyTitle>No Rooms Registered</EmptyTitle>
@@ -266,15 +219,62 @@ function RoomsPage() {
                   setShowAddModal(true)
                 }}
                 size="sm"
-                className="rounded-full"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Add First Room
               </Button>
             </EmptyContent>
           </Empty>
-        </Card>
-      )}
+        }
+      >
+        <Table variant="card">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Room</TableHead>
+              <TableHead className="max-sm:hidden">Property</TableHead>
+              <TableHead className="max-md:hidden">Floor</TableHead>
+              <TableHead className="max-lg:hidden">Description</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {registry.rows.map((room) => (
+              <TableRow key={room.id}>
+                <TableCell>
+                  <div className="font-medium">{room.name}</div>
+                  <div className="mt-1.5 text-xs text-muted-foreground sm:hidden">
+                    {room.propertyName}
+                  </div>
+                </TableCell>
+                <TableCell className="max-sm:hidden">
+                  {room.propertyName}
+                </TableCell>
+                <TableCell className="text-muted-foreground max-md:hidden">
+                  {room.floor || '—'}
+                </TableCell>
+                <TableCell className="max-w-64 truncate text-muted-foreground max-lg:hidden">
+                  {room.description || '—'}
+                </TableCell>
+                <TableCell>
+                  <StatusBadge status={room.isActive ? 'active' : 'inactive'} />
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit ${room.name}`}
+                    onClick={() => startEdit(room)}
+                  >
+                    <Pencil aria-hidden="true" />
+                    Edit
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </RegistryFrame>
 
       {/* Add / Edit Modal */}
       <Dialog
@@ -285,9 +285,6 @@ function RoomsPage() {
       >
         <DialogPopup className="sm:max-w-md">
           <DialogHeader>
-            <span className="island-kicker block mb-1">
-              {editingRoom ? 'Edit' : 'Create'}
-            </span>
             <DialogTitle>{editingRoom ? 'Edit Room' : 'Add Room'}</DialogTitle>
             <DialogDescription>
               {editingRoom
@@ -375,7 +372,7 @@ function RoomsPage() {
                 />
                 <label
                   htmlFor="isActive"
-                  className="text-sm font-semibold text-[var(--sea-ink)] cursor-pointer select-none"
+                  className="text-sm font-medium cursor-pointer select-none"
                 >
                   Active (Available for leasing)
                 </label>

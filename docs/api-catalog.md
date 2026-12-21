@@ -49,14 +49,28 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Tenants     │ `getTenants`             │ GET     │ landlordAuth         │ None           │
 │ Tenants     │ `createTenant`           │ POST    │ landlordAuth         │ createTenant   │
 │ Tenants     │ `updateTenant`           │ POST    │ landlordAuth         │ updateTenant   │
+│ Tenants     │ `createTenantInviteFn`   │ POST    │ landlordAuth         │ createInvite   │
+│ Tenants     │ `removeTenantAccessFn`   │ POST    │ landlordAuth         │ removeAccess   │
 │ Leases      │ `getLeases`              │ GET     │ landlordAuth         │ None           │
 │ Leases      │ `createLease`            │ POST    │ landlordAuth         │ createLease    │
 │ Leases      │ `endLease`               │ POST    │ landlordAuth         │ `z.object`     │
 │ Invoices    │ `getInvoices`            │ GET     │ landlordAuth         │ None           │
 │ Invoices    │ `getInvoiceDetails`      │ GET     │ landlordAuth         │ `z.object`     │
 │ Invoices    │ `createManualInvoiceFn`  │ POST    │ landlordAuth         │ createInvoice  │
+│ Invoices    │ `addInvoiceChargeFn`     │ POST    │ landlordAuth         │ addCharge      │
+│ Invoices    │ `cancelInvoiceChargeFn`  │ POST    │ landlordAuth         │ cancelCharge   │
 │ Invoices    │ `getDashboardData`       │ GET     │ landlordAuth         │ None           │
-│ Payments    │ `recordCashPaymentFn`    │ POST    │ landlordAuth         │ recordPayment  │
+│ Payments    │ `recordPaymentFn`        │ POST    │ landlordAuth         │ recordPayment  │
+│ Payments    │ `verifyPaymentFn`        │ POST    │ landlordAuth         │ verifyPayment  │
+│ Payments    │ `cancelPaymentFn`        │ POST    │ landlordAuth         │ cancelPayment  │
+│ Settings    │ `getBankDetailsFn`       │ GET     │ landlordAuth         │ None           │
+│ Settings    │ `updateBankDetailsFn`    │ POST    │ landlordAuth         │ updateBank     │
+│ Portal      │ `getInviteFn`            │ POST    │ Public (token)       │ None           │
+│ Portal      │ `acceptInviteFn`         │ POST    │ Public (token)       │ acceptInvite   │
+│ Portal      │ `checkTenantAuth`        │ GET     │ Public               │ None           │
+│ Portal      │ `getPortalOverviewFn`    │ GET     │ tenantAuth           │ None           │
+│ Portal      │ `getPortalInvoiceFn`     │ GET     │ tenantAuth           │ None           │
+│ Portal      │ `submitTransferFn`       │ POST    │ tenantAuth           │ submitTransfer │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
 ```
 
@@ -75,7 +89,10 @@ Registers a new landlord account by creating a Better Auth user identity and ins
   z.object({
     name: z.string().min(1, 'Name is required'),
     email: z.string().email('Invalid email address'),
-    password: z.string().min(6, 'Password must be at least 6 characters'),
+    password: z
+      .string()
+      .min(8, 'Password must be at least 8 characters')
+      .max(128, 'Password must be at most 128 characters'),
     phone: z.string().optional().nullable(),
   })
   ```
@@ -84,9 +101,20 @@ Registers a new landlord account by creating a Better Auth user identity and ins
   - Creates Better Auth user in `user` and `account` tables.
   - Inserts row in `landlords` table with `id = user.id`.
 - **Error Modes**:
-  - `400 Bad Request`: Invalid email format or password $< 6$ characters.
-  - `Error`: Duplicate email address already registered.
+  - `400 Bad Request`: Invalid email format or password outside 8 to 128 characters.
+  - `Error`: More than about 5 sign-up attempts in a minute from one network.
+  - None for an email that already has an account. Nothing is created, and its owner is emailed instead.
   - `Error`: Cloudflare D1 database unavailable.
+
+---
+
+#### `requestPasswordReset`
+
+Emails a link to `/reset-password`, which works for 1 hour. Returns `{ success: true }` whether or not the address has an account.
+
+- **Method**: `POST`
+- **Authorization**: Public, about 5 per minute from one network
+- **Input Schema**: `z.object({ email: z.string().email() })`
 
 ---
 
@@ -496,6 +524,30 @@ Creates a manual invoice with itemized line items (rent, utilities, maintenance 
 
 ---
 
+#### `addInvoiceChargeFn`
+
+Adds a utility or adjustment charge to an existing invoice, raises its total, and recalculates its status. A paid invoice becomes `partial` or `overdue` again.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`addInvoiceChargeSchema`)**: `invoiceId`, `description`, `amountNpr` (positive, at most 2 decimals), and `kind` (`'utility' | 'adjustment'`).
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws `'Invoice not found or access denied'` if the invoice does not exist or belongs to another landlord.
+
+---
+
+#### `cancelInvoiceChargeFn`
+
+Cancels a charge by adding a line item with the opposite amount (id `cancel:<charge id>`), then updates the total and status. The original line item is never changed.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`cancelInvoiceChargeSchema`)**: `chargeId`.
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws if the charge is missing or belongs to another landlord, was already cancelled, or if confirmed payments exceed the new total.
+
+---
+
 #### `getDashboardData`
 
 Aggregates landlord KPI metrics and provides a summary list of recent invoices.
@@ -523,6 +575,16 @@ Aggregates landlord KPI metrics and provides a summary list of recent invoices.
       period: string
       createdAt: string
     }>
+    pendingTransfers: Array<{
+      id: string
+      invoiceId: string
+      amount: number // in paisa
+      bankRef: string | null
+      createdAt: string
+      period: string
+      tenantName: string
+      roomName: string
+    }>
   }>
   ```
 - **Accounting Accuracy (INV-01 Fix)**: Calculates outstanding balance per invoice:
@@ -532,13 +594,37 @@ Aggregates landlord KPI metrics and provides a summary list of recent invoices.
 
 ### 2.7 Payments Domain (`src/server/payments.functions.ts`)
 
-#### `recordCashPaymentFn`
+#### `cancelPaymentFn`
 
-Records an immediate cash payment against an invoice and updates the derived status.
+Cancels a confirmed cash or bank transfer payment by adding a payment with the opposite amount (id `cancel:<payment id>`), then recalculates the invoice status. No money is refunded.
 
 - **Method**: `POST`
 - **Authorization**: `landlordAuthMiddleware`
-- **Input Schema (`recordCashPaymentSchema`)**:
+- **Input Schema (`cancelPaymentSchema`)**: `paymentId`.
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws if the payment is missing or belongs to another landlord, was already cancelled, is not confirmed, or was made through a wallet.
+
+---
+
+#### `verifyPaymentFn`
+
+Approves or rejects a payment in `pending_verification`, then recalculates the invoice status. A decision is final.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`verifyPaymentSchema`)**: `paymentId`, `decision` (`'approve' | 'reject'`), and an optional `reason` for rejecting, which the tenant sees.
+- **Return Type**: `Promise<string>` (new invoice status)
+- **Error Modes**: Throws if the payment is missing or belongs to another landlord, was already decided, or would exceed the invoice's remaining balance.
+
+---
+
+#### `recordPaymentFn`
+
+Records a cash or bank transfer payment the landlord has already received, and updates the derived status.
+
+- **Method**: `POST`
+- **Authorization**: `landlordAuthMiddleware`
+- **Input Schema (`recordPaymentSchema`)**:
   ```typescript
   z.object({
     invoiceId: z.string().min(1, 'Invoice ID is required'),
@@ -546,6 +632,8 @@ Records an immediate cash payment against an invoice and updates the derived sta
       .number()
       .positive('Payment amount must be positive')
       .multipleOf(0.01),
+    method: z.enum(['cash', 'bank_transfer']).default('cash'),
+    bankRef: z.string().trim().max(100).optional(), // bank transfers only
     confirmedAt: z.string().optional().nullable(),
   })
   ```
@@ -554,14 +642,34 @@ Records an immediate cash payment against an invoice and updates the derived sta
   - Computes: $\text{remainingPaisa} = \max(0, \text{invoice.amount} - \sum \text{confirmedPayments})$.
   - Throws `'Payment amount exceeds remaining balance of NPR X'` if $\text{paymentAmountPaisa} > \text{remainingPaisa}$.
 - **Side Effects**:
-  - Inserts payment row (`status = 'confirmed'`, `method = 'cash'`).
+  - Inserts payment row (`status = 'confirmed'`, with the chosen `method`).
   - Calls `recalculateInvoiceStatus(tx, invoice.id)` inside transaction.
+
+---
+
+### 2.8 Tenant Portal Domain (`src/server/portal.functions.ts`)
+
+A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which returns a secret token for `/invite/<token>`. The token works once, expires after 7 days, and only its SHA-256 hash is stored. `removeTenantAccessFn` (`tenantId`) ends access and cancels an unused invite.
+
+- **`getInviteFn`** (`token`): describes the invite, or returns `null` if it is invalid or expired.
+- **`acceptInviteFn`** (`token`, optional `password`): links the signed-in user, or creates a login when a password is given. The signed-in email must be the invited one. Returns `confirmEmail: true` for a new login, which must confirm its email before signing in.
+- **`getPortalOverviewFn`**: the tenant's invoices and payments.
+- **`getPortalInvoiceFn`** (`id`): one invoice with its charges and payments. Throws `'Invoice not found'` for anyone else's invoice.
+- **`submitTransferFn`** (`invoiceId`, `amountNpr`, `bankRef`): reports a bank transfer as `pending_verification`. Throws if it exceeds the balance left after confirmed and pending payments.
+
+`tenantAuthMiddleware` injects `tenantIds`, the tenant records linked to the login. Every portal query filters by them.
+
+---
+
+### 2.9 Settings Domain (`src/server/landlords.functions.ts`)
+
+`getBankDetailsFn` and `updateBankDetailsFn` read and save the bank account (`bankName`, `bankAccountName`, `bankAccountNumber`) that the landlord's tenants see on invoices they still owe. Either all three fields are filled in or all are empty.
 
 ---
 
 ## 3. Public Better Auth REST Endpoints (`/api/auth/*`)
 
-Better Auth handles authentication via standard HTTP endpoints served at `src/routes/api/auth/$.ts`:
+Better Auth handles authentication via standard HTTP endpoints served at `src/routes/api/auth/$.ts`. Its endpoints for signing up, requesting a password reset and resending a confirmation are turned off; the app does these through server functions, which limit how often they run.
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────┐
@@ -569,7 +677,6 @@ Better Auth handles authentication via standard HTTP endpoints served at `src/ro
 ├─────────────────────────┬────────┬────────────────────────────────────────────────┤
 │ Endpoint                │ Method │ Description                                    │
 ├─────────────────────────┼────────┼────────────────────────────────────────────────┤
-│ `/api/auth/sign-up/email`│ POST   │ Registers user with email & password           │
 │ `/api/auth/sign-in/email`│ POST   │ Authenticates user & sets session cookie       │
 │ `/api/auth/sign-out`     │ POST   │ Revokes session and removes cookie             │
 │ `/api/auth/get-session`  │ GET    │ Returns active session and user profile        │

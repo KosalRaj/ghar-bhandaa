@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, act, cleanup } from '@testing-library/react'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import LandlordHeader from '../LandlordHeader'
+import PortalShell from '../portal/PortalShell'
 import { AnimatedNumber } from '#/components/ui/animated-number'
 import { Route as DashboardRoute } from '#/routes/_authed/dashboard'
 import { authClient } from '#/lib/auth-client'
@@ -21,6 +21,7 @@ const mockDashboardLoaderData: any = {
     activeLeasesCount: 4,
     overdueInvoicesCount: 1,
   },
+  pendingTransfers: [],
   invoices: [
     {
       id: 'inv-1',
@@ -127,6 +128,10 @@ vi.mock('#/server/invoices.functions', () => ({
   createManualInvoiceFn: vi.fn(async () => ({ success: true, invoiceId: 'inv-new-999' })),
 }))
 
+vi.mock('#/server/payments.functions', () => ({
+  verifyPaymentFn: vi.fn(),
+}))
+
 vi.mock('#/server/leases.functions', () => ({
   getLeases: vi.fn(),
 }))
@@ -159,21 +164,21 @@ describe('Challenger UI M3 — Empirical Verification & Stress Suite', () => {
   // =========================================================================
   // 1. LANDLORD HEADER — MOBILE DRAWER, NAVIGATION & DISMISSAL EMPIRICAL TESTS
   // =========================================================================
-  describe('LandlordHeader — Mobile Drawer Navigation, Dismissal & Viewport Adaptability', () => {
+  describe('PortalShell — Mobile Drawer Navigation, Dismissal & Viewport Adaptability', () => {
     it('renders desktop navigation container (hidden md:flex) and mobile trigger container (flex md:hidden)', () => {
-      const { container } = render(<LandlordHeader />)
+      const { container } = render(<PortalShell />)
 
       // Desktop navigation container should have responsive hidden md:flex
-      const desktopNav = container.querySelector('.hidden.md\\:flex.items-center')
+      const desktopNav = container.querySelector('[data-slot="sidebar-container"].hidden.md\\:flex')
       expect(desktopNav).not.toBeNull()
 
       // Mobile drawer container should have flex md:hidden
-      const mobileContainer = container.querySelector('.flex.md\\:hidden.items-center')
+      const mobileContainer = container.querySelector('[data-slot="drawer-trigger"].md\\:hidden')
       expect(mobileContainer).not.toBeNull()
     })
 
     it('opens mobile drawer upon hamburger button click and displays navigation roster', async () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
       expect(trigger).toBeDefined()
 
@@ -197,7 +202,7 @@ describe('Challenger UI M3 — Empirical Verification & Stress Suite', () => {
     })
 
     it('dismisses drawer when a navigation link is clicked', async () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
 
       await act(async () => {
@@ -219,7 +224,7 @@ describe('Challenger UI M3 — Empirical Verification & Stress Suite', () => {
     })
 
     it('dismisses drawer when the close button (XIcon) is clicked', async () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
 
       await act(async () => {
@@ -240,7 +245,7 @@ describe('Challenger UI M3 — Empirical Verification & Stress Suite', () => {
     })
 
     it('executes sign-out workflow from drawer: closes drawer, calls authClient.signOut, navigates to /login', async () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
 
       await act(async () => {
@@ -260,19 +265,19 @@ describe('Challenger UI M3 — Empirical Verification & Stress Suite', () => {
 
     it('correctly calculates avatar initials across edge case name formats', async () => {
       // 1. Multi-word name: "Ram Bahadur Thapa" -> "RB" (capped to 2 initials)
-      const { unmount: unmount1 } = render(<LandlordHeader />)
+      const { unmount: unmount1 } = render(<PortalShell />)
       expect(screen.getAllByText('RB').length).toBeGreaterThan(0)
       unmount1()
 
       // 2. Single-word name: "Sita" -> "S"
       mockSessionUser = { id: 'l2', name: 'Sita', email: 'sita@test.np' }
-      const { unmount: unmount2 } = render(<LandlordHeader />)
+      const { unmount: unmount2 } = render(<PortalShell />)
       expect(screen.getAllByText('S').length).toBeGreaterThan(0)
       unmount2()
 
       // 3. Null session -> opens drawer to inspect fallback 'L' and portal defaults
       mockSessionUser = null
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
       await act(async () => {
         fireEvent.click(trigger)

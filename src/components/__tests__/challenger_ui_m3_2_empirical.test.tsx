@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, act, cleanup } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  act,
+  cleanup,
+  waitFor,
+} from '@testing-library/react'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
 import { Route as LeasesRoute } from '#/routes/_authed/leases'
 import { Route as InvoiceDetailsRoute } from '#/routes/_authed/invoices.$invoiceId'
@@ -67,7 +74,7 @@ vi.mock('#/server/invoices.functions', () => ({
 }))
 
 vi.mock('#/server/payments.functions', () => ({
-  recordCashPaymentFn: vi.fn(),
+  recordPaymentFn: vi.fn(),
 }))
 
 // Toast manager mock
@@ -364,7 +371,7 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
           id: 'pay-prev-1',
           amount: 800000, // 8,000 NPR in paisa
           method: 'cash',
-          status: 'success',
+          status: 'confirmed',
           confirmedAt: '2026-09-06',
           gatewayRef: 'CASH-001',
         },
@@ -385,7 +392,7 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
       expect(screen.getAllByText(/8,000\.00/).length).toBeGreaterThan(0) // Total paid
       expect(screen.getAllByText(/12,000\.00/).length).toBeGreaterThan(0) // Remaining balance
       expect(
-        screen.getByRole('button', { name: /Record Cash Payment/i }),
+        screen.getByRole('button', { name: /Record Payment/i }),
       ).toBeDefined()
     })
 
@@ -394,7 +401,7 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
 
       // Open Cash Payment Modal
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -424,14 +431,14 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
       // Shake animation class applied to the input container in portal
       const shakeContainer = document.querySelector('.t-input-shake')
       expect(shakeContainer).not.toBeNull()
-      expect(paymentsFunctions.recordCashPaymentFn).not.toHaveBeenCalled()
+      expect(paymentsFunctions.recordPaymentFn).not.toHaveBeenCalled()
     })
 
     it('triggers .t-input-shake when payment amount is negative (-500)', async () => {
       render(<InvoiceDetailsPageComponent />)
 
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -454,14 +461,14 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
 
       const shakeContainer = document.querySelector('.t-input-shake')
       expect(shakeContainer).not.toBeNull()
-      expect(paymentsFunctions.recordCashPaymentFn).not.toHaveBeenCalled()
+      expect(paymentsFunctions.recordPaymentFn).not.toHaveBeenCalled()
     })
 
     it('triggers .t-input-shake when payment amount exceeds remaining balance', async () => {
       render(<InvoiceDetailsPageComponent />)
 
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -486,18 +493,18 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
 
       const shakeContainer = document.querySelector('.t-input-shake')
       expect(shakeContainer).not.toBeNull()
-      expect(paymentsFunctions.recordCashPaymentFn).not.toHaveBeenCalled()
+      expect(paymentsFunctions.recordPaymentFn).not.toHaveBeenCalled()
     })
 
     it('triggers .t-input-shake when server fails during cash payment submission', async () => {
-      vi.mocked(paymentsFunctions.recordCashPaymentFn).mockRejectedValueOnce(
+      vi.mocked(paymentsFunctions.recordPaymentFn).mockRejectedValueOnce(
         new Error('Network connection timeout'),
       )
 
       render(<InvoiceDetailsPageComponent />)
 
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -513,15 +520,18 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
       })
 
       expect(screen.getByText('Network connection timeout')).toBeDefined()
-      const shakeContainer = document.querySelector('.t-input-shake')
-      expect(shakeContainer).not.toBeNull()
+      // The shake starts on the frame after the rejection, which can land after
+      // the fixed wait above.
+      await waitFor(() => {
+        expect(document.querySelector('.t-input-shake')).not.toBeNull()
+      })
     })
 
     it('clears .t-input-shake class on animationend and on new input edit', async () => {
       render(<InvoiceDetailsPageComponent />)
 
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -568,14 +578,14 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
     })
 
     it('empirically verifies celebratory .t-success-check dialog on successful payment without getting stuck', async () => {
-      vi.mocked(paymentsFunctions.recordCashPaymentFn).mockResolvedValueOnce({
+      vi.mocked(paymentsFunctions.recordPaymentFn).mockResolvedValueOnce({
         id: 'new-pay-1',
       } as any)
 
       render(<InvoiceDetailsPageComponent />)
 
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -592,16 +602,18 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
         await new Promise((r) => setTimeout(r, 10))
       })
 
-      expect(paymentsFunctions.recordCashPaymentFn).toHaveBeenCalledWith({
+      expect(paymentsFunctions.recordPaymentFn).toHaveBeenCalledWith({
         data: {
           invoiceId: 'inv-nep-999',
           amountNpr: 5000,
+          method: 'cash',
+          bankRef: undefined,
           confirmedAt: expect.any(String),
         },
       })
 
       // Payment form modal is closed
-      expect(screen.queryByRole('heading', { name: 'Record Cash Payment' })).toBeNull()
+      expect(screen.queryByRole('heading', { name: 'Record Payment' })).toBeNull()
 
       // Celebratory Success Modal is open
       const successModal = screen.getByRole('dialog')
@@ -633,14 +645,14 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
     })
 
     it('permits exact remaining balance payment (12,000 NPR) without triggering shake', async () => {
-      vi.mocked(paymentsFunctions.recordCashPaymentFn).mockResolvedValueOnce({
+      vi.mocked(paymentsFunctions.recordPaymentFn).mockResolvedValueOnce({
         id: 'new-pay-full',
       } as any)
 
       render(<InvoiceDetailsPageComponent />)
 
       const openBtn = screen.getByRole('button', {
-        name: /Record Cash Payment/i,
+        name: /Record Payment/i,
       })
       await act(async () => {
         fireEvent.click(openBtn)
@@ -655,16 +667,18 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
       })
 
       expect(document.querySelector('.t-input-shake')).toBeNull()
-      expect(paymentsFunctions.recordCashPaymentFn).toHaveBeenCalledWith({
+      expect(paymentsFunctions.recordPaymentFn).toHaveBeenCalledWith({
         data: {
           invoiceId: 'inv-nep-999',
           amountNpr: 12000,
+          method: 'cash',
+          bankRef: undefined,
           confirmedAt: expect.any(String),
         },
       })
     })
 
-    it('omits the Record Cash Payment button when invoice status is paid', () => {
+    it('omits the Record Payment button when invoice status is paid', () => {
       currentInvoiceLoaderData = {
         ...mockInvoiceData,
         invoice: {
@@ -675,7 +689,7 @@ describe('Challenger UI M3.2: Leases AlertDialog & Invoice Feedback Empirical Ve
 
       render(<InvoiceDetailsPageComponent />)
       expect(
-        screen.queryByRole('button', { name: /Record Cash Payment/i }),
+        screen.queryByRole('button', { name: /Record Payment/i }),
       ).toBeNull()
     })
   })

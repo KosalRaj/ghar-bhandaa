@@ -95,3 +95,20 @@ export function addDaysInKathmandu(days: number, fromDateStr?: string): string {
   const day = parts.find((p) => p.type === 'day')?.value
   return `${year}-${month}-${day}`
 }
+
+/**
+ * Formats an ISO-8601 timestamp (or `YYYY-MM-DD` date) as a readable date in `Asia/Kathmandu`.
+ *
+ * @example
+ * ```ts
+ * formatDateInKathmandu('2026-08-26T20:00:00.000Z') // "27 Aug 2026"
+ * ```
+ */
+export function formatDateInKathmandu(value: string): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kathmandu',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(value))
+}

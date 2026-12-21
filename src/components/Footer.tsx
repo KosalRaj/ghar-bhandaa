@@ -1,33 +1,30 @@
 import { Link } from '@tanstack/react-router'
+import { BrandMark } from '#/components/BrandMark'
 import { Clock, Coins, ShieldCheck } from 'lucide-react'
 
 export default function Footer() {
   const year = new Date().getFullYear()
 
   return (
-    <footer className="mt-auto border-t border-[var(--line)] bg-[var(--header-bg)]/60 px-4 py-12 text-[var(--sea-ink-soft)] backdrop-blur-sm">
-      <div className="page-wrap mx-auto max-w-7xl">
+    <footer className="mt-auto border-t py-12 text-muted-foreground">
+      <div className="page-wrap">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4 sm:grid-cols-2 lg:gap-12">
           {/* Brand & Mission */}
           <div className="flex flex-col gap-3 sm:col-span-2 md:col-span-1">
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3 py-1 text-xs font-bold text-[var(--sea-ink)]">
-                <span className="size-2 rounded-full bg-[linear-gradient(90deg,#56c6be,#7ed3bf)]" />
-                Ghar Bhandaa
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-[var(--sea-ink-soft)]">
-              Automated room rent collection and management platform built specifically for landlords and property owners in Nepal.
+            <BrandMark className="text-foreground" />
+            <p className="text-sm">
+              Automated room rent collection and management platform built
+              specifically for landlords and property owners in Nepal.
             </p>
 
             {/* Timezone & Currency Invariant Badges */}
             <div className="mt-2 flex flex-col gap-2">
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                <Clock className="size-3 shrink-0" />
+              <div className="inline-flex w-fit items-center gap-1.5 text-xs">
+                <Clock className="size-3.5 shrink-0" />
                 <span>Asia/Kathmandu UTC+05:45</span>
               </div>
-              <div className="inline-flex w-fit items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-700 dark:text-sky-400">
-                <Coins className="size-3 shrink-0" />
+              <div className="inline-flex w-fit items-center gap-1.5 text-xs">
+                <Coins className="size-3.5 shrink-0" />
                 <span>Integer Paisa (Zero Float Drift)</span>
               </div>
             </div>
@@ -35,15 +32,13 @@ export default function Footer() {
 
           {/* Navigation Links */}
           <div className="flex flex-col gap-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink)]">
-              Platform
-            </h4>
-            <ul className="flex flex-col gap-2 text-xs">
+            <h4 className="text-sm font-medium text-foreground">Platform</h4>
+            <ul className="flex flex-col gap-2 text-sm">
               <li>
                 <Link
                   to="/"
                   hash="features"
-                  className="transition hover:text-[var(--sea-ink)]"
+                  className="transition hover:text-foreground"
                 >
                   Features & Invoicing
                 </Link>
@@ -52,7 +47,7 @@ export default function Footer() {
                 <Link
                   to="/"
                   hash="workflow"
-                  className="transition hover:text-[var(--sea-ink)]"
+                  className="transition hover:text-foreground"
                 >
                   3-Step Workflow
                 </Link>
@@ -61,7 +56,7 @@ export default function Footer() {
                 <Link
                   to="/"
                   hash="calculator"
-                  className="transition hover:text-[var(--sea-ink)]"
+                  className="transition hover:text-foreground"
                 >
                   Rent Calculator Widget
                 </Link>
@@ -69,7 +64,7 @@ export default function Footer() {
               <li>
                 <Link
                   to="/dashboard"
-                  className="transition hover:text-[var(--sea-ink)]"
+                  className="transition hover:text-foreground"
                 >
                   Landlord Dashboard
                 </Link>
@@ -79,24 +74,24 @@ export default function Footer() {
 
           {/* Domain Invariants & Rules */}
           <div className="flex flex-col gap-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink)]">
+            <h4 className="text-sm font-medium text-foreground">
               Financial Integrity
             </h4>
-            <ul className="flex flex-col gap-2 text-xs">
+            <ul className="flex flex-col gap-2 text-sm">
               <li className="flex items-center gap-1.5">
-                <ShieldCheck className="size-3 text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck className="size-3.5 shrink-0" />
                 <span>Append-only payment ledgers</span>
               </li>
               <li className="flex items-center gap-1.5">
-                <ShieldCheck className="size-3 text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck className="size-3.5 shrink-0" />
                 <span>Derived invoice statuses</span>
               </li>
               <li className="flex items-center gap-1.5">
-                <ShieldCheck className="size-3 text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck className="size-3.5 shrink-0" />
                 <span>Exact integer arithmetic</span>
               </li>
               <li className="flex items-center gap-1.5">
-                <ShieldCheck className="size-3 text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck className="size-3.5 shrink-0" />
                 <span>Multi-tenant landlord isolation</span>
               </li>
             </ul>
@@ -104,23 +99,17 @@ export default function Footer() {
 
           {/* Account & Portal */}
           <div className="flex flex-col gap-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[var(--sea-ink)]">
+            <h4 className="text-sm font-medium text-foreground">
               Landlord Portal
             </h4>
-            <ul className="flex flex-col gap-2 text-xs">
+            <ul className="flex flex-col gap-2 text-sm">
               <li>
-                <Link
-                  to="/login"
-                  className="transition hover:text-[var(--sea-ink)]"
-                >
+                <Link to="/login" className="transition hover:text-foreground">
                   Sign In to Portal
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/signup"
-                  className="transition hover:text-[var(--sea-ink)]"
-                >
+                <Link to="/signup" className="transition hover:text-foreground">
                   Create Landlord Account
                 </Link>
               </li>
@@ -139,13 +128,11 @@ export default function Footer() {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[var(--line)] pt-6 text-center text-xs sm:flex-row sm:text-left">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t pt-6 text-center text-xs sm:flex-row sm:text-left">
           <p className="m-0">
             &copy; {year} Ghar Bhandaa. All rights reserved.
           </p>
-          <p className="island-kicker m-0">
-            Room Rent Collection & Management for Nepal
-          </p>
+          <p className="m-0">Room Rent Collection & Management for Nepal</p>
         </div>
       </div>
     </footer>

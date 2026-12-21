@@ -22,7 +22,7 @@ export function FieldLabel({
   return (
     <FieldPrimitive.Label
       className={cn(
-        'inline-flex items-center gap-2 font-semibold text-xs tracking-wider uppercase text-[var(--sea-ink-soft)] data-disabled:opacity-64',
+        'inline-flex items-center gap-2 font-medium text-sm text-foreground data-disabled:opacity-64',
         className,
       )}
       data-slot="field-label"

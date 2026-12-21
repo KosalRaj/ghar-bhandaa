@@ -72,7 +72,6 @@ Create a `.dev.vars` file for local development:
 
 ```ini
 BETTER_AUTH_SECRET="your-32-char-random-secret"
-APP_BASE_URL="http://localhost:3000"
 ```
 
 To generate a secure secret:
@@ -135,26 +134,7 @@ pnpm run format
 
 ## Deployment to Cloudflare Workers
 
-1. **Log in to Cloudflare**:
-
-   ```bash
-   npx wrangler login
-   ```
-
-2. **Create Remote Resources (if first time)**:
-
-   ```bash
-   npx wrangler d1 create ghar-bhandaa-db
-   npx wrangler r2 bucket create ghar-bhandaa-proofs
-   npx wrangler secret put BETTER_AUTH_SECRET
-   ```
-
-   _Note: Update the `database_id` in `wrangler.jsonc` with your created database ID._
-
-3. **Deploy Application**:
-   ```bash
-   pnpm run deploy
-   ```
+Follow the [deployment steps in the developer guide](docs/developer-guide.md#5-cloudflare-workers-deployment). They cover the first deployment, later updates, and what to do when something goes wrong.
 
 ### Scheduled Cron Triggers
 

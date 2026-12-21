@@ -9,8 +9,9 @@ import {
   LogIn,
   UserPlus,
 } from 'lucide-react'
+import { BrandMark } from '#/components/BrandMark'
 import ThemeToggle from './ThemeToggle'
-import { authClient } from '#/lib/auth-client'
+import { useHydratedSession } from '#/hooks/use-hydrated-session'
 import { Button } from '#/components/ui/button'
 import {
   Drawer,
@@ -24,22 +25,14 @@ import {
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false)
-  const { data: session } = authClient.useSession()
+  const session = useHydratedSession()
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--header-bg)] px-4 backdrop-blur-lg">
-      <nav className="page-wrap flex items-center justify-between py-3 sm:py-3.5">
-        {/* Brand pill with active status pip */}
+    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-lg">
+      <nav className="page-wrap flex items-center h-14 justify-between">
         <div className="flex items-center gap-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2.5 rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] px-3.5 py-1.5 text-sm font-bold text-[var(--sea-ink)] no-underline shadow-xs transition hover:bg-[var(--surface-strong)] hover:shadow-sm"
-          >
-            <span className="relative flex size-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <span>Ghar Bhandaa</span>
+          <Link to="/">
+            <BrandMark />
           </Link>
 
           {/* Desktop Navigation Links */}
@@ -47,21 +40,21 @@ export default function Header() {
             <Link
               to="/"
               hash="features"
-              className="rounded-full px-3 py-1.5 text-sm font-medium text-[var(--sea-ink-soft)] transition hover:text-[var(--sea-ink)] hover:bg-black/5 dark:hover:bg-white/5"
+              className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               Features
             </Link>
             <Link
               to="/"
               hash="workflow"
-              className="rounded-full px-3 py-1.5 text-sm font-medium text-[var(--sea-ink-soft)] transition hover:text-[var(--sea-ink)] hover:bg-black/5 dark:hover:bg-white/5"
+              className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               Workflow
             </Link>
             <Link
               to="/"
               hash="calculator"
-              className="rounded-full px-3 py-1.5 text-sm font-medium text-[var(--sea-ink-soft)] transition hover:text-[var(--sea-ink)] hover:bg-black/5 dark:hover:bg-white/5"
+              className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition hover:bg-accent hover:text-foreground"
             >
               Calculator
             </Link>
@@ -73,24 +66,26 @@ export default function Header() {
           <ThemeToggle />
 
           {session?.user ? (
-            <Link to="/dashboard">
-              <Button size="sm" className="rounded-full">
-                <LayoutDashboard className="size-4" />
-                Dashboard
-              </Button>
-            </Link>
+            <Button
+              size="sm"
+              render={
+                <Link to="/dashboard">
+                  <LayoutDashboard className="size-4" />
+                  Dashboard
+                </Link>
+              }
+            />
           ) : (
             <>
-              <Link to="/login">
-                <Button variant="ghost" size="sm" className="rounded-full">
-                  Sign In
-                </Button>
-              </Link>
-              <Link to="/signup">
-                <Button size="sm" className="rounded-full shadow-xs">
-                  Get Started
-                </Button>
-              </Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                render={<Link to="/login">Sign In</Link>}
+              />
+              <Button
+                size="sm"
+                render={<Link to="/signup">Get Started</Link>}
+              />
             </>
           )}
         </div>
@@ -106,7 +101,7 @@ export default function Header() {
           >
             <DrawerTrigger
               type="button"
-              className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] text-[var(--sea-ink)] transition hover:bg-[var(--surface-strong)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-9 items-center justify-center rounded-lg border transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Open mobile navigation menu"
             >
               <Menu className="size-4.5" />
@@ -118,16 +113,10 @@ export default function Header() {
               className="w-80 max-w-[85vw]"
             >
               <DrawerHeader>
-                <div className="flex items-center gap-2">
-                  <span className="relative flex size-2.5">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" />
-                  </span>
-                  <DrawerTitle className="text-base font-bold text-[var(--sea-ink)]">
-                    Ghar Bhandaa
-                  </DrawerTitle>
-                </div>
-                <DrawerDescription className="text-xs text-[var(--sea-ink-soft)]">
+                <DrawerTitle className="text-base">
+                  <BrandMark />
+                </DrawerTitle>
+                <DrawerDescription className="text-xs text-muted-foreground">
                   Automated Room Rent Collection System
                 </DrawerDescription>
               </DrawerHeader>
@@ -138,27 +127,27 @@ export default function Header() {
                     to="/"
                     hash="features"
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--sea-ink)] transition-colors hover:bg-accent"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
                   >
-                    <Sparkles className="size-4 text-[var(--lagoon-deep)]" />
+                    <Sparkles className="size-4 text-muted-foreground" />
                     <span>Features</span>
                   </Link>
                   <Link
                     to="/"
                     hash="workflow"
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--sea-ink)] transition-colors hover:bg-accent"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
                   >
-                    <CheckCircle2 className="size-4 text-[var(--palm)]" />
+                    <CheckCircle2 className="size-4 text-muted-foreground" />
                     <span>Workflow</span>
                   </Link>
                   <Link
                     to="/"
                     hash="calculator"
                     onClick={() => setMobileOpen(false)}
-                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--sea-ink)] transition-colors hover:bg-accent"
+                    className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent"
                   >
-                    <Calculator className="size-4 text-[var(--lagoon-deep)]" />
+                    <Calculator className="size-4 text-muted-foreground" />
                     <span>Rent Calculator</span>
                   </Link>
                 </nav>
@@ -167,45 +156,48 @@ export default function Header() {
 
                 <div className="flex flex-col gap-2">
                   {session?.user ? (
-                    <Link
-                      to="/dashboard"
-                      onClick={() => setMobileOpen(false)}
+                    <Button
                       className="w-full"
-                    >
-                      <Button className="w-full justify-center rounded-full" size="sm">
-                        <LayoutDashboard className="size-4" />
-                        Landlord Dashboard
-                      </Button>
-                    </Link>
+                      size="sm"
+                      render={
+                        <Link
+                          to="/dashboard"
+                          onClick={() => setMobileOpen(false)}
+                        >
+                          <LayoutDashboard className="size-4" />
+                          Landlord Dashboard
+                        </Link>
+                      }
+                    />
                   ) : (
                     <>
-                      <Link
-                        to="/login"
-                        onClick={() => setMobileOpen(false)}
+                      <Button
+                        variant="outline"
                         className="w-full"
-                      >
-                        <Button
-                          variant="outline"
-                          className="w-full justify-center rounded-full"
-                          size="sm"
-                        >
-                          <LogIn className="size-4" />
-                          Sign In to Portal
-                        </Button>
-                      </Link>
-                      <Link
-                        to="/signup"
-                        onClick={() => setMobileOpen(false)}
+                        size="sm"
+                        render={
+                          <Link
+                            to="/login"
+                            onClick={() => setMobileOpen(false)}
+                          >
+                            <LogIn className="size-4" />
+                            Sign In to Portal
+                          </Link>
+                        }
+                      />
+                      <Button
                         className="w-full"
-                      >
-                        <Button
-                          className="w-full justify-center rounded-full"
-                          size="sm"
-                        >
-                          <UserPlus className="size-4" />
-                          Create Landlord Account
-                        </Button>
-                      </Link>
+                        size="sm"
+                        render={
+                          <Link
+                            to="/signup"
+                            onClick={() => setMobileOpen(false)}
+                          >
+                            <UserPlus className="size-4" />
+                            Create Landlord Account
+                          </Link>
+                        }
+                      />
                     </>
                   )}
                 </div>

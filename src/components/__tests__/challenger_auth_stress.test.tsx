@@ -41,7 +41,10 @@ vi.mock('#/server/auth.functions', () => ({
 const registerLandlordInputSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   email: z.string().email('Invalid email address'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password must be at most 128 characters'),
   phone: z.string().optional().nullable(),
 })
 
@@ -95,8 +98,12 @@ describe('Challenger M2.2: Auth Screens & Input Validation Stress Test', () => {
     it('Stress test: 20 rapid toggle cycles preserve parity and do not corrupt typed content', () => {
       render(<LoginPage />)
       const passwordInput = screen.getByLabelText('Password')
-      fireEvent.change(passwordInput, { target: { value: 'SecretKathmandu123!@#' } })
-      expect((passwordInput as HTMLInputElement).value).toBe('SecretKathmandu123!@#')
+      fireEvent.change(passwordInput, {
+        target: { value: 'SecretKathmandu123!@#' },
+      })
+      expect((passwordInput as HTMLInputElement).value).toBe(
+        'SecretKathmandu123!@#',
+      )
 
       for (let i = 1; i <= 20; i++) {
         const isCurrentlyPassword = i % 2 === 1
@@ -106,7 +113,9 @@ describe('Challenger M2.2: Auth Screens & Input Validation Stress Test', () => {
 
         const expectedType = isCurrentlyPassword ? 'text' : 'password'
         expect((passwordInput as HTMLInputElement).type).toBe(expectedType)
-        expect((passwordInput as HTMLInputElement).value).toBe('SecretKathmandu123!@#')
+        expect((passwordInput as HTMLInputElement).value).toBe(
+          'SecretKathmandu123!@#',
+        )
       }
     })
 
@@ -310,7 +319,9 @@ describe('Challenger M2.2: Auth Screens & Input Validation Stress Test', () => {
       expect(emailInput.getAttribute('autoComplete')).toBe('email')
 
       expect((passwordInput as HTMLInputElement).required).toBe(true)
-      expect(passwordInput.getAttribute('autoComplete')).toBe('current-password')
+      expect(passwordInput.getAttribute('autoComplete')).toBe(
+        'current-password',
+      )
 
       // Empty submission attempt blocked by HTML5 required attribute
       const submitBtn = container.querySelector('form button[type="submit"]')!
@@ -369,7 +380,8 @@ describe('Challenger M2.2: Auth Screens & Input Validation Stress Test', () => {
           phone: null,
         },
       })
-      expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' })
+      expect(screen.getByText('Check your email')).toBeDefined()
+      expect(screen.getByText(/hari@bhandaa\.com/)).toBeDefined()
     })
 
     it('SignupPage: preserves phone number when provided', async () => {

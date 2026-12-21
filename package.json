@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "wrangler d1 migrations apply ghar-bhandaa-db --local",
+    "db:seed": "tsx scripts/seed.ts",
     "db:migrate:production": "wrangler d1 migrations apply ghar-bhandaa-db --remote",
     "lint": "eslint",
     "format": "prettier --write . && eslint --fix",

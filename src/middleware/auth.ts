@@ -1,16 +1,14 @@
 /**
- * @file Landlord Authentication and Tenancy Middleware.
+ * @file Landlord and Tenant Authentication Middleware.
  * @description TanStack Start server function middleware enforcing session authentication
  * and multi-tenant landlord authorization.
  */
 
 import { createMiddleware } from '@tanstack/react-start'
-import { getRequestHeaders } from '@tanstack/react-start/server'
-import { getAuth } from '#/lib/auth'
-import { getDB } from '#/db/index'
+import { getRequestAuth } from '#/lib/request-auth.server'
 import { landlords } from '#/db/schema'
+import { getTenantIds } from '#/lib/tenant-portal.server'
 import { eq } from 'drizzle-orm'
-import { env as cfEnv } from 'cloudflare:workers'
 
 /**
  * Server middleware that verifies the user's active session and confirms their registration
@@ -41,23 +39,10 @@ import { env as cfEnv } from 'cloudflare:workers'
 export const landlordAuthMiddleware = createMiddleware({
   type: 'function',
 }).server(async ({ next, context }) => {
-  const env = (context as any).cloudflare?.env || (context as any).env || cfEnv
-
-  if (!env || !env.DB) {
-    throw new Error('Database binding DB is missing from environment context')
-  }
-
-  const headers = getRequestHeaders()
-  const auth = getAuth(env)
-  const sessionRes = await auth.api.getSession({
-    headers,
-  })
-
+  const { env, db, sessionRes } = await getRequestAuth(context)
   if (!sessionRes) {
     throw new Response('Unauthorized', { status: 401 })
   }
-
-  const db = getDB(env.DB)
 
   // Verify the user exists in the landlords table
   const landlord = await db.query.landlords.findFirst({
@@ -79,4 +64,31 @@ export const landlordAuthMiddleware = createMiddleware({
       landlordId: landlord.id,
     },
   })
+})
+
+/**
+ * Server middleware for the tenant portal.
+ *
+ * @throws `Response` with status `401 Unauthorized` if nobody is signed in.
+ * @throws `Response` with status `403 Forbidden` if the user has not accepted a tenant invite.
+ *
+ * @remarks
+ * Injects `db` and `tenantIds`. Every portal query must filter by `tenantIds`.
+ */
+export const tenantAuthMiddleware = createMiddleware({
+  type: 'function',
+}).server(async ({ next, context }) => {
+  const { db, sessionRes } = await getRequestAuth(context)
+  if (!sessionRes) {
+    throw new Response('Unauthorized', { status: 401 })
+  }
+
+  const tenantIds = await getTenantIds(db, sessionRes.user.id)
+  if (tenantIds.length === 0) {
+    throw new Response('Forbidden: User has no tenant portal access', {
+      status: 403,
+    })
+  }
+
+  return next({ context: { db, tenantIds } })
 })

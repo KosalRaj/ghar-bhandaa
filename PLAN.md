@@ -470,7 +470,7 @@ Bindings in `wrangler.toml`: `DB` (D1), `PROOFS` (R2 bucket).
 - **D1 has no free automatic backups.** Schedule an export to R2 (Phase 5).
 - **`*.server.ts` leaking to the client.** Importing server-only code into a component
   bundles secrets into client JS. Respect the file-suffix convention.
-- **Tenant authentication matching**: To resolve tenant identities securely, map the Better Auth session email directly to `tenants.email`. Make `tenants.email` unique in the database to prevent duplicate entries and identity spoofing.
+- **Tenant authentication matching**: Do not match the session email to `tenants.email`; a confirmed address shows who owns the inbox, not that a landlord agreed to share their records with them. A tenant gets access by opening a single-use invite link from their landlord, which sets `tenants.user_id`. One login can be linked to tenant records of several landlords.
 - **Private R2 exposure**: Never construct public URLs or expose public write/read buckets for R2 payment proof screenshots. Use a session-protected route `/api/proofs/[key]` to verify ownership before streaming files.
 - **Partial/Non-transactional inserts**: Operations creating multiple connected entities (such as invoices + line items) must be wrapped in `db.transaction()` to prevent partial failure states.
 

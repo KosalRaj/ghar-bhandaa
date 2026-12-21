@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { recordCashPayment } from '../payments.server'
+import { recordPayment } from '../payments.server'
 import { createManualInvoice } from '../invoices.server'
 import { nprToPaisa, paisaToNpr, formatNpr } from '../money'
 import { getTableConfig } from 'drizzle-orm/sqlite-core'
@@ -258,7 +258,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
   })
 
   // =========================================================================
-  // 1. Cross-Landlord IDOR Prevention in createRoom, createLease, recordCashPayment
+  // 1. Cross-Landlord IDOR Prevention in createRoom, createLease, recordPayment
   // =========================================================================
   describe('1. Cross-Landlord IDOR Prevention', () => {
     const LANDLORD_A = 'landlord-alice-uuid'
@@ -454,7 +454,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
       })
     })
 
-    describe('recordCashPayment cross-landlord isolation in transactions', () => {
+    describe('recordPayment cross-landlord isolation in transactions', () => {
       it('strictly prevents Landlord A from recording cash payment for Landlord B invoice', async () => {
         const bobInvoice: InvoiceRecord = {
           id: 'inv-bob-999',
@@ -481,7 +481,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
         })
 
         await expect(
-          recordCashPayment(mockDb as unknown as Database, LANDLORD_A, {
+          recordPayment(mockDb as unknown as Database, LANDLORD_A, {
             invoiceId: bobInvoice.id,
             amountNpr: 15000,
           }),
@@ -794,7 +794,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
         payments: [],
       })
 
-      const paymentId = await recordCashPayment(
+      const paymentId = await recordPayment(
         mockDb as unknown as Database,
         LANDLORD_ID,
         {
@@ -831,7 +831,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
 
       // Attempt payment of Rs. 15,000.01 (1,500,001 paisa)
       await expect(
-        recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: 15000.01,
         }),
@@ -862,14 +862,14 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
       })
 
       // Step 1: Pay Rs. 10,000 -> Remaining Rs. 15,000
-      await recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+      await recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
         invoiceId: invoice.id,
         amountNpr: 10000,
       })
       expect(mockDb._state.invoices.get(invoice.id)?.status).toBe('partial')
 
       // Step 2: Pay Rs. 8,000 -> Remaining Rs. 7,000
-      await recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+      await recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
         invoiceId: invoice.id,
         amountNpr: 8000,
       })
@@ -877,21 +877,21 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
 
       // Step 3: Attempt overpayment of Rs. 7,000.50 -> Should fail
       await expect(
-        recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: 7000.5,
         }),
       ).rejects.toThrow(/Payment amount exceeds remaining balance.*7,000\.00/)
 
       // Step 4: Pay Rs. 5,000 -> Remaining Rs. 2,000
-      await recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+      await recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
         invoiceId: invoice.id,
         amountNpr: 5000,
       })
       expect(mockDb._state.invoices.get(invoice.id)?.status).toBe('partial')
 
       // Step 5: Pay exact remaining Rs. 2,000 -> Remaining Rs. 0
-      await recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+      await recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
         invoiceId: invoice.id,
         amountNpr: 2000,
       })
@@ -899,7 +899,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
 
       // Step 6: Subsequent payment attempt on fully paid invoice (Rs. 1) -> Must fail
       await expect(
-        recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: 1,
         }),
@@ -926,21 +926,21 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
       })
 
       await expect(
-        recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: 0,
         }),
       ).rejects.toThrow('Payment amount must be greater than 0')
 
       await expect(
-        recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: -0.01,
         }),
       ).rejects.toThrow('Payment amount must be greater than 0')
 
       await expect(
-        recordCashPayment(mockDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(mockDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: -500,
         }),
@@ -1028,7 +1028,7 @@ describe('Milestone 1 Challenger 2: Empirical Stress Tests', () => {
 
       // Trigger overpayment failure
       await expect(
-        recordCashPayment(atomicDb as unknown as Database, LANDLORD_ID, {
+        recordPayment(atomicDb as unknown as Database, LANDLORD_ID, {
           invoiceId: invoice.id,
           amountNpr: 10000.01,
         }),

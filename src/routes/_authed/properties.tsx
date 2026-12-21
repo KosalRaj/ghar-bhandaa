@@ -6,12 +6,19 @@ import {
   updateProperty,
 } from '#/server/properties.functions'
 import {
-  Card,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '#/components/ui/card'
+  PageHeader,
+  RegistryFrame,
+  useRegistry,
+} from '#/components/portal/registry'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table'
+import { formatDateInKathmandu } from '#/lib/dates'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -26,7 +33,6 @@ import {
 import { Field, FieldLabel } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
 import { Alert, AlertDescription } from '#/components/ui/alert'
-import { cn } from '#/lib/utils'
 import {
   Empty,
   EmptyContent,
@@ -36,7 +42,7 @@ import {
   EmptyTitle,
 } from '#/components/ui/empty'
 import { toastManager } from '#/components/ui/toast'
-import { Building2, Plus, Edit2, AlertCircle, MapPin } from 'lucide-react'
+import { AlertCircle, Building2, Pencil, Plus } from 'lucide-react'
 
 export const Route = createFileRoute('/_authed/properties')({
   loader: async () => {
@@ -48,6 +54,7 @@ export const Route = createFileRoute('/_authed/properties')({
 function PropertiesPage() {
   const properties = Route.useLoaderData()
   const router = useRouter()
+  const registry = useRegistry(properties, (p) => `${p.name} ${p.address}`)
 
   // Modal / Form States
   const [showAddModal, setShowAddModal] = useState(false)
@@ -136,76 +143,34 @@ function PropertiesPage() {
   const isModalOpen = showAddModal || editingProperty !== null
 
   return (
-    <div className="page-wrap flex flex-col gap-8">
-      {/* Heading */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <span className="island-kicker">Assets</span>
-          <h1 className="display-title text-3xl font-bold tracking-tight text-[var(--sea-ink)]">
-            Properties Registry
-          </h1>
-        </div>
-        <Button
-          onClick={() => {
-            setName('')
-            setAddress('')
-            setError(null)
-            setShowAddModal(true)
-          }}
-          className="self-start md:self-auto rounded-full"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Add Property
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Properties"
+        description="Buildings and compounds in your rental portfolio."
+        action={
+          <Button
+            onClick={() => {
+              setName('')
+              setAddress('')
+              setError(null)
+              setShowAddModal(true)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            Add Property
+          </Button>
+        }
+      />
 
-      {/* Grid List */}
-      {properties.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {properties.map((prop, index) => (
-            <Card
-              key={prop.id}
-              className={cn(
-                'rounded-3xl border-[var(--line)] flex flex-col justify-between hover:shadow-md transition-shadow stagger-item',
-                `stagger-${(index % 6) + 1}`,
-              )}
-            >
-              <CardHeader className="p-6">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="p-2 rounded-xl bg-[var(--lagoon)]/15 text-[var(--lagoon-deep)]">
-                    <Building2 className="size-5" aria-hidden="true" />
-                  </div>
-                  <CardTitle className="text-lg font-bold text-[var(--sea-ink)]">
-                    {prop.name}
-                  </CardTitle>
-                </div>
-                <CardDescription className="text-sm flex items-start gap-1 text-[var(--sea-ink-soft)]">
-                  <MapPin
-                    className="size-4 shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  {prop.address}
-                </CardDescription>
-              </CardHeader>
-              <CardFooter className="flex justify-end border-t border-[var(--line)] p-4 bg-muted/20 rounded-b-3xl">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => startEdit(prop)}
-                  className="rounded-full text-xs"
-                >
-                  <Edit2 className="size-3.5" aria-hidden="true" />
-                  Edit Property
-                </Button>
-              </CardFooter>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card className="rounded-3xl border-[var(--line)] p-8">
+      <RegistryFrame
+        title="All properties"
+        description="Each property groups the rooms you rent out."
+        searchPlaceholder="Search by name or address"
+        registry={registry}
+        empty={
           <Empty>
             <EmptyMedia variant="icon">
-              <Building2 className="text-muted-foreground" />
+              <Building2 aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader>
               <EmptyTitle>No Properties Registered</EmptyTitle>
@@ -223,15 +188,54 @@ function PropertiesPage() {
                   setShowAddModal(true)
                 }}
                 size="sm"
-                className="rounded-full"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Add First Property
               </Button>
             </EmptyContent>
           </Empty>
-        </Card>
-      )}
+        }
+      >
+        <Table variant="card">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Property</TableHead>
+              <TableHead className="max-sm:hidden">Address</TableHead>
+              <TableHead className="max-md:hidden">Added</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {registry.rows.map((property) => (
+              <TableRow key={property.id}>
+                <TableCell>
+                  <div className="font-medium">{property.name}</div>
+                  <div className="mt-1.5 text-xs text-muted-foreground sm:hidden">
+                    {property.address}
+                  </div>
+                </TableCell>
+                <TableCell className="text-muted-foreground max-sm:hidden">
+                  {property.address}
+                </TableCell>
+                <TableCell className="text-muted-foreground max-md:hidden">
+                  {formatDateInKathmandu(property.createdAt)}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={`Edit ${property.name}`}
+                    onClick={() => startEdit(property)}
+                  >
+                    <Pencil aria-hidden="true" />
+                    Edit
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </RegistryFrame>
 
       {/* Add / Edit Modal */}
       <Dialog
@@ -242,9 +246,6 @@ function PropertiesPage() {
       >
         <DialogPopup className="sm:max-w-md">
           <DialogHeader>
-            <span className="island-kicker block mb-1">
-              {editingProperty ? 'Edit' : 'Create'}
-            </span>
             <DialogTitle>
               {editingProperty ? 'Edit Property' : 'Add Property'}
             </DialogTitle>

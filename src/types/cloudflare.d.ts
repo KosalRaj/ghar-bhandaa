@@ -12,19 +12,20 @@ interface D1Result<T = unknown> {
   meta: Record<string, any>
 }
 
-interface R2Bucket {
-  get: (key: string) => Promise<any>
-  put: (key: string, value: any) => Promise<any>
-  delete: (key: string | string[]) => Promise<void>
-  list: (options?: any) => Promise<any>
+interface RateLimit {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>
 }
 
 interface CloudflareBindings {
   DB: D1Database
-  PROOFS: R2Bucket
-  APP_BASE_URL: string
+  ACCOUNT_LIMITER: RateLimit
+  EMAIL_LIMITER: RateLimit
+  EMAIL_FROM: string
+  /** Secret. Not set locally, where emails are printed to the terminal instead. */
+  RESEND_API_KEY?: string
 }
 
 declare module 'cloudflare:workers' {
   export const env: CloudflareBindings
+  export function waitUntil(promise: Promise<unknown>): void
 }

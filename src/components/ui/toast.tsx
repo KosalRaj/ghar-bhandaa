@@ -133,7 +133,7 @@ function Toasts({
 
                   <div className="flex flex-col gap-0.5 text-left">
                     <Toast.Title
-                      className="font-semibold text-sm text-[var(--sea-ink)]"
+                      className="font-semibold text-sm"
                       data-slot="toast-title"
                     />
                     <Toast.Description

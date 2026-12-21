@@ -78,7 +78,7 @@ export function EmptyTitle({
   return (
     <div
       className={cn(
-        'font-heading font-semibold text-lg text-[var(--sea-ink)]',
+        'font-heading font-semibold text-lg',
         className,
       )}
       data-slot="empty-title"

@@ -6,8 +6,16 @@
 
 import { createServerFn } from '@tanstack/react-start'
 import { landlordAuthMiddleware } from '#/middleware/auth'
-import { createManualInvoiceSchema } from '#/schemas/invoices'
-import { createManualInvoice } from '#/lib/invoices.server'
+import {
+  addInvoiceChargeSchema,
+  cancelInvoiceChargeSchema,
+  createManualInvoiceSchema,
+} from '#/schemas/invoices'
+import {
+  addInvoiceCharge,
+  cancelInvoiceCharge,
+  createManualInvoice,
+} from '#/lib/invoices.server'
 import {
   invoices,
   tenants,
@@ -136,6 +144,40 @@ export const createManualInvoiceFn = createServerFn({ method: 'POST' })
   })
 
 /**
+ * Server function endpoint to add a charge to an existing invoice.
+ *
+ * @param data - The validated charge.
+ * @returns The invoice's new status.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the invoice is not found or unauthorized.
+ */
+export const addInvoiceChargeFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(addInvoiceChargeSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await addInvoiceCharge(db, landlordId, data)
+  })
+
+/**
+ * Server function endpoint to cancel a charge on an invoice.
+ *
+ * @param data - The charge to cancel.
+ * @returns The invoice's new status.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the charge is not found, already cancelled, or already paid for.
+ */
+export const cancelInvoiceChargeFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(cancelInvoiceChargeSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await cancelInvoiceCharge(db, landlordId, data.chargeId)
+  })
+
+/**
  * Aggregates portfolio-wide financial metrics and recent invoices for the landlord dashboard.
  *
  * Calculations performed:
@@ -144,7 +186,8 @@ export const createManualInvoiceFn = createServerFn({ method: 'POST' })
  * - `activeLeasesCount`: Total count of active leases.
  * - `overdueInvoicesCount`: Total count of invoices currently in `'overdue'` status.
  *
- * @returns Dashboard payload containing `stats` summary and `invoices` list.
+ * @returns Dashboard payload containing `stats` summary, `invoices` list, and the
+ * `pendingTransfers` awaiting verification, oldest first.
  * @throws 401 Unauthorized if unauthenticated.
  * @throws 403 Forbidden if not registered as a landlord.
  */
@@ -210,6 +253,31 @@ export const getDashboardData = createServerFn({ method: 'GET' })
       ),
     })
 
+    // 5. Fetch transfers awaiting verification
+    const pendingTransfers = await db
+      .select({
+        id: payments.id,
+        invoiceId: payments.invoiceId,
+        amount: payments.amount,
+        bankRef: payments.bankRef,
+        createdAt: payments.createdAt,
+        period: invoices.period,
+        tenantName: tenants.name,
+        roomName: rooms.name,
+      })
+      .from(payments)
+      .innerJoin(invoices, eq(payments.invoiceId, invoices.id))
+      .innerJoin(tenants, eq(payments.tenantId, tenants.id))
+      .innerJoin(leases, eq(invoices.leaseId, leases.id))
+      .innerJoin(rooms, eq(leases.roomId, rooms.id))
+      .where(
+        and(
+          eq(payments.landlordId, landlordId),
+          eq(payments.status, 'pending_verification'),
+        ),
+      )
+      .orderBy(payments.createdAt)
+
     const overdueCount = allInvoices.filter(
       (inv) => inv.status === 'overdue',
     ).length
@@ -222,5 +290,6 @@ export const getDashboardData = createServerFn({ method: 'GET' })
         overdueInvoicesCount: overdueCount,
       },
       invoices: allInvoices,
+      pendingTransfers,
     }
   })

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, act } from '@testing-library/react'
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest'
-import LandlordHeader from '../LandlordHeader'
+import PortalShell from '../portal/PortalShell'
 import { AnimatedNumber } from '#/components/ui/animated-number'
 import {
   Empty,
@@ -69,9 +69,9 @@ describe('Milestone M3: Landlord Management Portal Overhaul Suite', () => {
     vi.restoreAllMocks()
   })
 
-  describe('LandlordHeader Component', () => {
+  describe('PortalShell Component', () => {
     it('renders brand link and all primary navigation targets', () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       expect(screen.getByText('Ghar Bhandaa')).toBeDefined()
       expect(screen.getAllByText('Dashboard').length).toBeGreaterThan(0)
       expect(screen.getAllByText('Properties').length).toBeGreaterThan(0)
@@ -81,21 +81,21 @@ describe('Milestone M3: Landlord Management Portal Overhaul Suite', () => {
     })
 
     it('renders user identity and avatar initials for authenticated landlord', () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       expect(screen.getAllByText('Ram Bahadur').length).toBeGreaterThan(0)
       // Initials for Ram Bahadur should be RB
       expect(screen.getAllByText('RB').length).toBeGreaterThan(0)
     })
 
     it('renders mobile drawer trigger button with proper accessibility label', () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
       expect(trigger).toBeDefined()
       expect(trigger.getAttribute('type')).toBe('button')
     })
 
     it('opens mobile drawer when hamburger is clicked', async () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const trigger = screen.getByLabelText('Open mobile navigation menu')
 
       await act(async () => {
@@ -108,7 +108,7 @@ describe('Milestone M3: Landlord Management Portal Overhaul Suite', () => {
     })
 
     it('invokes authClient.signOut and navigates to /login on sign out', async () => {
-      render(<LandlordHeader />)
+      render(<PortalShell />)
       const signOutButtons = screen.getAllByText('Sign Out')
 
       await act(async () => {

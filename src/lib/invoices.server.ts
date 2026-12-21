@@ -4,9 +4,10 @@
  * invoice statuses based on confirmed payments and Kathmandu due dates.
  */
 
-import type { Database } from '#/db/index'
+import type { Database, getDB } from '#/db/index'
 import { invoices, invoiceLineItems, payments, leases } from '#/db/schema'
-import { eq, and } from 'drizzle-orm'
+import { eq, and, sql } from 'drizzle-orm'
+import { cancellationId } from './cancellations'
 import { nprToPaisa } from './money'
 import { getTodayInKathmandu, getCurrentDateTimeInKathmandu } from './dates'
 
@@ -96,6 +97,14 @@ export interface CreateManualInvoiceInput {
   }[]
 }
 
+/** Whether an insert failed because the lease already has an invoice for the period. */
+function isDuplicatePeriodError(err: any): boolean {
+  // Drizzle wraps the D1 error, so the reason is on `cause`.
+  return `${err?.message} ${err?.cause?.message}`.includes(
+    'UNIQUE constraint failed: invoices.lease_id, invoices.period',
+  )
+}
+
 /**
  * Creates a new invoice with itemized line items within a database transaction.
  *
@@ -104,6 +113,7 @@ export interface CreateManualInvoiceInput {
  * @param input - The validated invoice creation data.
  * @returns The UUID of the newly created invoice.
  * @throws Error if the lease does not exist or does not belong to `landlordId`.
+ * @throws Error if the lease already has an invoice for the period.
  *
  * @remarks
  * Invariants:
@@ -149,18 +159,27 @@ export async function createManualInvoice(
     })
 
     // Insert Invoice
-    await client.insert(invoices).values({
-      id: invoiceId,
-      landlordId,
-      leaseId: lease.id,
-      tenantId: lease.tenantId,
-      period: input.period,
-      amount: totalAmountPaisa,
-      dueDate: input.dueDate,
-      status: 'unpaid',
-      createdAt: nowStr,
-      updatedAt: nowStr,
-    })
+    try {
+      await client.insert(invoices).values({
+        id: invoiceId,
+        landlordId,
+        leaseId: lease.id,
+        tenantId: lease.tenantId,
+        period: input.period,
+        amount: totalAmountPaisa,
+        dueDate: input.dueDate,
+        status: 'unpaid',
+        createdAt: nowStr,
+        updatedAt: nowStr,
+      })
+    } catch (err) {
+      if (isDuplicatePeriodError(err)) {
+        throw new Error(
+          `This lease already has an invoice for ${input.period}.`,
+        )
+      }
+      throw err
+    }
 
     // Insert Line Items
     if (lineItemInserts.length > 0) {
@@ -185,4 +204,137 @@ export async function createManualInvoice(
   }
 
   return await runner(db)
+}
+
+/** Input payload for adding a charge to an existing invoice. */
+export interface AddInvoiceChargeInput {
+  /** Target invoice UUID identifier */
+  invoiceId: string
+  /** Description of the charge */
+  description: string
+  /** Amount in Nepalese Rupees (NPR) */
+  amountNpr: number
+  /** Category of the charge */
+  kind: 'utility' | 'adjustment'
+}
+
+/**
+ * Adds a charge, such as electricity, to an invoice that has already been raised.
+ *
+ * @param db - D1-backed database client.
+ * @param landlordId - UUID of the authenticated landlord.
+ * @param input - The validated charge.
+ * @returns The invoice's new status.
+ * @throws Error if the invoice does not exist or does not belong to `landlordId`.
+ *
+ * @remarks
+ * - The line item and new total are written in one `batch`, which D1 runs as a transaction.
+ * - The total is increased in SQL, so two charges added at once both count.
+ * - A paid invoice becomes partial (or overdue) again, because more is now owed.
+ */
+export async function addInvoiceCharge(
+  db: ReturnType<typeof getDB>,
+  landlordId: string,
+  input: AddInvoiceChargeInput,
+): Promise<string> {
+  const invoice = await db.query.invoices.findFirst({
+    where: and(
+      eq(invoices.id, input.invoiceId),
+      eq(invoices.landlordId, landlordId),
+    ),
+  })
+  if (!invoice) {
+    throw new Error('Invoice not found or access denied')
+  }
+
+  const amount = nprToPaisa(input.amountNpr)
+  await db.batch([
+    db.insert(invoiceLineItems).values({
+      id: crypto.randomUUID(),
+      invoiceId: invoice.id,
+      description: input.description,
+      amount,
+      kind: input.kind,
+    }),
+    db
+      .update(invoices)
+      .set({ amount: sql`${invoices.amount} + ${amount}` })
+      .where(eq(invoices.id, invoice.id)),
+  ])
+
+  return await recalculateInvoiceStatus(db, invoice.id)
+}
+
+/**
+ * Cancels a charge by adding an offsetting line item, then updates the invoice.
+ *
+ * @param db - D1-backed database client.
+ * @param landlordId - UUID of the authenticated landlord.
+ * @param chargeId - UUID of the line item to cancel.
+ * @returns The invoice's new status.
+ * @throws Error if the charge does not exist or does not belong to `landlordId`.
+ * @throws Error if the charge has already been cancelled.
+ * @throws Error if the tenant has already paid more than the new total.
+ *
+ * @remarks
+ * The checks are part of the insert, and the total is the sum of the line items, so a refused
+ * or repeated cancellation changes nothing.
+ */
+export async function cancelInvoiceCharge(
+  db: ReturnType<typeof getDB>,
+  landlordId: string,
+  chargeId: string,
+): Promise<string> {
+  const owned = await db
+    .select({ invoiceId: invoiceLineItems.invoiceId })
+    .from(invoiceLineItems)
+    .innerJoin(invoices, eq(invoiceLineItems.invoiceId, invoices.id))
+    .where(
+      and(
+        eq(invoiceLineItems.id, chargeId),
+        eq(invoices.landlordId, landlordId),
+        sql`${invoiceLineItems.amount} > 0`,
+      ),
+    )
+  if (owned.length === 0) {
+    throw new Error('Charge not found or access denied')
+  }
+  const { invoiceId } = owned[0]
+
+  const offsetId = cancellationId(chargeId)
+  const [inserted] = await db.batch([
+    db
+      .insert(invoiceLineItems)
+      .select(
+        sql`SELECT ${offsetId}, c.invoice_id, 'Cancelled: ' || c.description, -c.amount, c.kind
+          FROM invoice_line_items c
+          JOIN invoices i ON i.id = c.invoice_id
+          WHERE c.id = ${chargeId}
+            AND NOT EXISTS (SELECT 1 FROM invoice_line_items x WHERE x.id = ${offsetId})
+            AND i.amount - c.amount >= COALESCE((
+              SELECT SUM(p.amount) FROM payments p
+              WHERE p.invoice_id = i.id AND p.status = 'confirmed'
+            ), 0)`,
+      )
+      .returning({ id: invoiceLineItems.id }),
+    db
+      .update(invoices)
+      .set({
+        amount: sql`(SELECT SUM(l.amount) FROM invoice_line_items l WHERE l.invoice_id = ${invoiceId})`,
+      })
+      .where(eq(invoices.id, invoiceId)),
+  ])
+
+  if (inserted.length === 0) {
+    const existing = await db.query.invoiceLineItems.findFirst({
+      where: eq(invoiceLineItems.id, offsetId),
+    })
+    throw new Error(
+      existing
+        ? 'This charge has already been cancelled.'
+        : 'The tenant has already paid more than the invoice would then total. Cancel the payment first if it was a mistake.',
+    )
+  }
+
+  return await recalculateInvoiceStatus(db, invoiceId)
 }

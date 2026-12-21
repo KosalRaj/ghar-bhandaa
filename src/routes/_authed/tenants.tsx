@@ -5,7 +5,20 @@ import {
   createTenant,
   updateTenant,
 } from '#/server/tenants.functions'
-import { Card, CardFooter, CardHeader, CardTitle } from '#/components/ui/card'
+import { PortalAccessDialog } from '#/components/portal/PortalAccessDialog'
+import {
+  PageHeader,
+  RegistryFrame,
+  useRegistry,
+} from '#/components/portal/registry'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#/components/ui/table'
 import { Avatar, AvatarFallback } from '#/components/ui/avatar'
 import { Button } from '#/components/ui/button'
 import {
@@ -22,7 +35,6 @@ import { Field, FieldLabel } from '#/components/ui/field'
 import { Input } from '#/components/ui/input'
 import { Textarea } from '#/components/ui/textarea'
 import { Alert, AlertDescription } from '#/components/ui/alert'
-import { cn } from '#/lib/utils'
 import {
   Empty,
   EmptyContent,
@@ -32,7 +44,7 @@ import {
   EmptyTitle,
 } from '#/components/ui/empty'
 import { toastManager } from '#/components/ui/toast'
-import { Users, Plus, Edit2, AlertCircle, Mail, Phone } from 'lucide-react'
+import { AlertCircle, Pencil, Plus, Users } from 'lucide-react'
 
 export const Route = createFileRoute('/_authed/tenants')({
   loader: async () => {
@@ -41,9 +53,22 @@ export const Route = createFileRoute('/_authed/tenants')({
   component: TenantsPage,
 })
 
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
+}
+
 function TenantsPage() {
   const tenants = Route.useLoaderData()
   const router = useRouter()
+  const registry = useRegistry(
+    tenants,
+    (t) => `${t.name} ${t.email} ${t.phone ?? ''} ${t.notes ?? ''}`,
+  )
 
   // Modal / Form States
   const [showAddModal, setShowAddModal] = useState(false)
@@ -148,103 +173,32 @@ function TenantsPage() {
   const isModalOpen = showAddModal || editingTenant !== null
 
   return (
-    <div className="page-wrap flex flex-col gap-8">
-      {/* Heading */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div>
-          <span className="island-kicker">Renter Records</span>
-          <h1 className="display-title text-3xl font-bold tracking-tight text-[var(--sea-ink)]">
-            Tenants Registry
-          </h1>
-        </div>
-        <Button
-          onClick={() => {
-            resetForm()
-            setShowAddModal(true)
-          }}
-          className="self-start md:self-auto rounded-full"
-        >
-          <Plus className="size-4" aria-hidden="true" />
-          Add Tenant
-        </Button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Tenants"
+        description="Contact records for everyone renting from you."
+        action={
+          <Button
+            onClick={() => {
+              resetForm()
+              setShowAddModal(true)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            Add Tenant
+          </Button>
+        }
+      />
 
-      {/* Grid List */}
-      {tenants.length > 0 ? (
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {tenants.map((tenant, index) => {
-            const initials = tenant.name
-              ? tenant.name
-                  .split(' ')
-                  .map((n) => n[0])
-                  .join('')
-                  .toUpperCase()
-                  .slice(0, 2)
-              : 'T'
-
-            return (
-              <Card
-                key={tenant.id}
-                className={cn(
-                  'rounded-3xl border-[var(--line)] flex flex-col justify-between hover:shadow-md transition-shadow stagger-item',
-                  `stagger-${(index % 6) + 1}`,
-                )}
-              >
-                <CardHeader className="p-6">
-                  <div className="flex items-center gap-3 mb-3">
-                    <Avatar className="size-10">
-                      <AvatarFallback className="text-xs font-bold">
-                        {initials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <CardTitle className="text-lg font-bold text-[var(--sea-ink)]">
-                        {tenant.name}
-                      </CardTitle>
-                      <div className="text-xs text-[var(--sea-ink-soft)] flex items-center gap-1">
-                        <Mail className="size-3" aria-hidden="true" />
-                        {tenant.email}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs text-[var(--sea-ink-soft)]">
-                    {tenant.phone && (
-                      <div className="flex items-center gap-1.5">
-                        <Phone
-                          className="size-3.5 text-muted-foreground"
-                          aria-hidden="true"
-                        />
-                        <span>{tenant.phone}</span>
-                      </div>
-                    )}
-                    {tenant.notes && (
-                      <div className="mt-2 text-xs italic bg-muted/40 p-2.5 rounded-xl border border-[var(--line)] text-foreground">
-                        "{tenant.notes}"
-                      </div>
-                    )}
-                  </div>
-                </CardHeader>
-                <CardFooter className="flex justify-end border-t border-[var(--line)] p-4 bg-muted/20 rounded-b-3xl">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => startEdit(tenant)}
-                    className="rounded-full text-xs"
-                  >
-                    <Edit2 className="size-3.5" aria-hidden="true" />
-                    Edit Profile
-                  </Button>
-                </CardFooter>
-              </Card>
-            )
-          })}
-        </div>
-      ) : (
-        <Card className="rounded-3xl border-[var(--line)] p-8">
+      <RegistryFrame
+        title="All tenants"
+        description="Contact details and internal notes."
+        searchPlaceholder="Search by name, email, or phone"
+        registry={registry}
+        empty={
           <Empty>
             <EmptyMedia variant="icon">
-              <Users className="text-muted-foreground" />
+              <Users aria-hidden="true" />
             </EmptyMedia>
             <EmptyHeader>
               <EmptyTitle>No Tenants Registered</EmptyTitle>
@@ -260,15 +214,66 @@ function TenantsPage() {
                   setShowAddModal(true)
                 }}
                 size="sm"
-                className="rounded-full"
               >
                 <Plus className="size-4" aria-hidden="true" />
                 Register First Tenant
               </Button>
             </EmptyContent>
           </Empty>
-        </Card>
-      )}
+        }
+      >
+        <Table variant="card">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Tenant</TableHead>
+              <TableHead className="max-md:hidden">Phone</TableHead>
+              <TableHead className="max-lg:hidden">Notes</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {registry.rows.map((tenant) => (
+              <TableRow key={tenant.id}>
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <Avatar className="max-sm:hidden">
+                      <AvatarFallback className="text-xs font-medium">
+                        {getInitials(tenant.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="font-medium">{tenant.name}</div>
+                      <div className="mt-1.5 text-xs text-muted-foreground">
+                        {tenant.email}
+                      </div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell className="tabular-nums max-md:hidden">
+                  {tenant.phone || '—'}
+                </TableCell>
+                <TableCell className="max-w-64 truncate text-muted-foreground max-lg:hidden">
+                  {tenant.notes || '—'}
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <PortalAccessDialog tenant={tenant} />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${tenant.name}`}
+                      onClick={() => startEdit(tenant)}
+                    >
+                      <Pencil aria-hidden="true" />
+                      Edit
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </RegistryFrame>
 
       {/* Add / Edit Modal */}
       <Dialog
@@ -279,9 +284,6 @@ function TenantsPage() {
       >
         <DialogPopup className="sm:max-w-md">
           <DialogHeader>
-            <span className="island-kicker block mb-1">
-              {editingTenant ? 'Edit' : 'Create'}
-            </span>
             <DialogTitle>
               {editingTenant ? 'Edit Tenant Profile' : 'Add Tenant'}
             </DialogTitle>

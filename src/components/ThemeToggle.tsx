@@ -105,7 +105,7 @@ export default function ThemeToggle() {
           onClick={toggleMode}
           aria-label={label}
           title={label}
-          className="relative inline-flex size-9 items-center justify-center rounded-full border border-[var(--chip-line)] bg-[var(--chip-bg)] text-[var(--sea-ink)] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--surface-strong)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 motion-reduce:transform-none"
+          className="relative inline-flex size-9 items-center justify-center rounded-lg text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-8"
         >
           <span
             className="t-icon-swap relative inline-grid size-4.5 place-items-center"
@@ -117,7 +117,7 @@ export default function ThemeToggle() {
                 'col-start-1 row-start-1 size-4.5 transition-all duration-250 ease-in-out motion-reduce:transition-none',
                 isDark
                   ? 'pointer-events-none scale-25 -rotate-90 opacity-0 blur-[2px]'
-                  : 'scale-100 rotate-0 opacity-100 blur-0 text-amber-500',
+                  : 'scale-100 rotate-0 opacity-100 blur-0',
               )}
               aria-hidden="true"
             />
@@ -126,7 +126,7 @@ export default function ThemeToggle() {
               className={cn(
                 'col-start-1 row-start-1 size-4.5 transition-all duration-250 ease-in-out motion-reduce:transition-none',
                 isDark
-                  ? 'scale-100 rotate-0 opacity-100 blur-0 text-sky-400'
+                  ? 'scale-100 rotate-0 opacity-100 blur-0'
                   : 'pointer-events-none scale-25 rotate-90 opacity-0 blur-[2px]',
               )}
               aria-hidden="true"

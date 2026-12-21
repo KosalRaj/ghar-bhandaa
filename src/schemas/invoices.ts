@@ -49,3 +49,22 @@ export const createManualInvoiceSchema = z.object({
     .array(invoiceLineItemInputSchema)
     .min(1, 'At least one line item is required'),
 })
+
+/**
+ * Validation schema for adding a charge to an existing invoice.
+ *
+ * @remarks
+ * Rent is set when the invoice is raised, so only other kinds of charge can be added.
+ */
+export const addInvoiceChargeSchema = invoiceLineItemInputSchema.extend({
+  /** UUID of the invoice to add the charge to */
+  invoiceId: z.string().min(1, 'Invoice is required'),
+  /** Category of the charge */
+  kind: z.enum(['utility', 'adjustment']),
+})
+
+/** Validation schema for cancelling a charge on an invoice. */
+export const cancelInvoiceChargeSchema = z.object({
+  /** UUID of the line item to cancel */
+  chargeId: z.string().min(1, 'Charge is required'),
+})
