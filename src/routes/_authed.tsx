@@ -13,7 +13,8 @@ export const Route = createFileRoute('/_authed')({
     const authStatus = await checkLandlordAuth()
     if (!authStatus.authenticated) {
       throw redirect({
-        to: '/login',
+        // Signed in but not a landlord: most likely a tenant.
+        to: authStatus.reason === 'not_landlord' ? '/portal' : '/login',
       })
     }
     return authStatus

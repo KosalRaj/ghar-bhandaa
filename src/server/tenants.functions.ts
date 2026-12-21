@@ -6,6 +6,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { landlordAuthMiddleware } from '#/middleware/auth'
 import { createTenantSchema, updateTenantSchema } from '#/schemas/tenants'
+import {
+  createTenantInvite,
+  removeTenantAccess,
+} from '#/lib/tenant-portal.server'
 import { tenants } from '#/db/schema'
 import { eq, and } from 'drizzle-orm'
 import { z } from 'zod'
@@ -84,4 +88,37 @@ export const updateTenant = createServerFn({ method: 'POST' })
       .set(data.data)
       .where(and(eq(tenants.id, data.id), eq(tenants.landlordId, landlordId)))
     return data.id
+  })
+
+const tenantIdSchema = z.object({ tenantId: z.string().min(1) })
+
+/**
+ * Creates a tenant portal invite, replacing any unused one.
+ *
+ * @returns The secret token for the `/invite/<token>` link, shown only this once.
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the tenant is not found or already has access.
+ */
+export const createTenantInviteFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(tenantIdSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    return await createTenantInvite(db, landlordId, data.tenantId)
+  })
+
+/**
+ * Ends a tenant's portal access and cancels any unused invite.
+ *
+ * @throws 401 Unauthorized if unauthenticated.
+ * @throws 403 Forbidden if not registered as a landlord.
+ * @throws Error if the tenant is not found.
+ */
+export const removeTenantAccessFn = createServerFn({ method: 'POST' })
+  .middleware([landlordAuthMiddleware])
+  .inputValidator(tenantIdSchema)
+  .handler(async ({ data, context }) => {
+    const { db, landlordId } = context
+    await removeTenantAccess(db, landlordId, data.tenantId)
   })

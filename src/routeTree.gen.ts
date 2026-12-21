@@ -10,20 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as PortalIndexRouteImport } from './routes/portal/index'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthedTenantsRouteImport } from './routes/_authed/tenants'
 import { Route as AuthedRoomsRouteImport } from './routes/_authed/rooms'
 import { Route as AuthedPropertiesRouteImport } from './routes/_authed/properties'
 import { Route as AuthedLeasesRouteImport } from './routes/_authed/leases'
 import { Route as AuthedDashboardRouteImport } from './routes/_authed/dashboard'
+import { Route as PortalInvoicesInvoiceIdRouteImport } from './routes/portal/invoices.$invoiceId'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AuthedInvoicesInvoiceIdRouteImport } from './routes/_authed/invoices.$invoiceId'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -38,6 +47,16 @@ const AuthedRoute = AuthedRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthedTenantsRoute = AuthedTenantsRouteImport.update({
@@ -65,6 +84,11 @@ const AuthedDashboardRoute = AuthedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthedRoute,
 } as any)
+const PortalInvoicesInvoiceIdRoute = PortalInvoicesInvoiceIdRouteImport.update({
+  id: '/invoices/$invoiceId',
+  path: '/invoices/$invoiceId',
+  getParentRoute: () => PortalRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
@@ -79,14 +103,18 @@ const AuthedInvoicesInvoiceIdRoute = AuthedInvoicesInvoiceIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/portal': typeof PortalRouteWithChildren
   '/signup': typeof SignupRoute
   '/dashboard': typeof AuthedDashboardRoute
   '/leases': typeof AuthedLeasesRoute
   '/properties': typeof AuthedPropertiesRoute
   '/rooms': typeof AuthedRoomsRoute
   '/tenants': typeof AuthedTenantsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/portal/': typeof PortalIndexRoute
   '/invoices/$invoiceId': typeof AuthedInvoicesInvoiceIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/portal/invoices/$invoiceId': typeof PortalInvoicesInvoiceIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -97,36 +125,47 @@ export interface FileRoutesByTo {
   '/properties': typeof AuthedPropertiesRoute
   '/rooms': typeof AuthedRoomsRoute
   '/tenants': typeof AuthedTenantsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/portal': typeof PortalIndexRoute
   '/invoices/$invoiceId': typeof AuthedInvoicesInvoiceIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/portal/invoices/$invoiceId': typeof PortalInvoicesInvoiceIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/portal': typeof PortalRouteWithChildren
   '/signup': typeof SignupRoute
   '/_authed/dashboard': typeof AuthedDashboardRoute
   '/_authed/leases': typeof AuthedLeasesRoute
   '/_authed/properties': typeof AuthedPropertiesRoute
   '/_authed/rooms': typeof AuthedRoomsRoute
   '/_authed/tenants': typeof AuthedTenantsRoute
+  '/invite/$token': typeof InviteTokenRoute
+  '/portal/': typeof PortalIndexRoute
   '/_authed/invoices/$invoiceId': typeof AuthedInvoicesInvoiceIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/portal/invoices/$invoiceId': typeof PortalInvoicesInvoiceIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/login'
+    | '/portal'
     | '/signup'
     | '/dashboard'
     | '/leases'
     | '/properties'
     | '/rooms'
     | '/tenants'
+    | '/invite/$token'
+    | '/portal/'
     | '/invoices/$invoiceId'
     | '/api/auth/$'
+    | '/portal/invoices/$invoiceId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -137,28 +176,37 @@ export interface FileRouteTypes {
     | '/properties'
     | '/rooms'
     | '/tenants'
+    | '/invite/$token'
+    | '/portal'
     | '/invoices/$invoiceId'
     | '/api/auth/$'
+    | '/portal/invoices/$invoiceId'
   id:
     | '__root__'
     | '/'
     | '/_authed'
     | '/login'
+    | '/portal'
     | '/signup'
     | '/_authed/dashboard'
     | '/_authed/leases'
     | '/_authed/properties'
     | '/_authed/rooms'
     | '/_authed/tenants'
+    | '/invite/$token'
+    | '/portal/'
     | '/_authed/invoices/$invoiceId'
     | '/api/auth/$'
+    | '/portal/invoices/$invoiceId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthedRoute: typeof AuthedRouteWithChildren
   LoginRoute: typeof LoginRoute
+  PortalRoute: typeof PortalRouteWithChildren
   SignupRoute: typeof SignupRoute
+  InviteTokenRoute: typeof InviteTokenRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
 }
 
@@ -169,6 +217,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -190,6 +245,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authed/tenants': {
@@ -226,6 +295,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard'
       preLoaderRoute: typeof AuthedDashboardRouteImport
       parentRoute: typeof AuthedRoute
+    }
+    '/portal/invoices/$invoiceId': {
+      id: '/portal/invoices/$invoiceId'
+      path: '/invoices/$invoiceId'
+      fullPath: '/portal/invoices/$invoiceId'
+      preLoaderRoute: typeof PortalInvoicesInvoiceIdRouteImport
+      parentRoute: typeof PortalRoute
     }
     '/api/auth/$': {
       id: '/api/auth/$'
@@ -265,11 +341,26 @@ const AuthedRouteChildren: AuthedRouteChildren = {
 const AuthedRouteWithChildren =
   AuthedRoute._addFileChildren(AuthedRouteChildren)
 
+interface PortalRouteChildren {
+  PortalIndexRoute: typeof PortalIndexRoute
+  PortalInvoicesInvoiceIdRoute: typeof PortalInvoicesInvoiceIdRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalIndexRoute: PortalIndexRoute,
+  PortalInvoicesInvoiceIdRoute: PortalInvoicesInvoiceIdRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthedRoute: AuthedRouteWithChildren,
   LoginRoute: LoginRoute,
+  PortalRoute: PortalRouteWithChildren,
   SignupRoute: SignupRoute,
+  InviteTokenRoute: InviteTokenRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
 }
 export const routeTree = rootRouteImport

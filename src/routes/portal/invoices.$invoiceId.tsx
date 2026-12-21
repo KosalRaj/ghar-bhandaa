@@ -1,0 +1,127 @@
+import { createFileRoute, Link } from '@tanstack/react-router'
+import { ArrowLeft } from 'lucide-react'
+import { PageHeader, StatusBadge } from '#/components/portal/registry'
+import { TenantPayments } from '#/components/portal/TenantPayments'
+import { Button } from '#/components/ui/button'
+import { Card, CardPanel, CardTitle } from '#/components/ui/card'
+import { markCancelled } from '#/lib/cancellations'
+import { formatNpr } from '#/lib/money'
+import { cn } from '#/lib/utils'
+import { getPortalInvoiceFn } from '#/server/portal.functions'
+
+export const Route = createFileRoute('/portal/invoices/$invoiceId')({
+  loader: ({ params }) =>
+    getPortalInvoiceFn({ data: { id: params.invoiceId } }),
+  component: PortalInvoice,
+  errorComponent: InvoiceUnavailable,
+})
+
+function InvoiceUnavailable() {
+  return (
+    <>
+      <PageHeader
+        title="Invoice not available"
+        description="It may belong to another account, or something went wrong while loading it."
+      />
+      <div>
+        <Button render={<Link to="/portal">All invoices</Link>} />
+      </div>
+    </>
+  )
+}
+
+function PortalInvoice() {
+  const { invoice, lineItems, payments } = Route.useLoaderData()
+  const owed = Math.max(0, invoice.amount - invoice.paid)
+  const totals = [
+    { label: 'Total', value: formatNpr(invoice.amount) },
+    { label: 'Paid', value: formatNpr(invoice.paid) },
+    { label: 'You owe', value: formatNpr(owed) },
+    { label: 'Due date', value: invoice.dueDate },
+  ]
+
+  return (
+    <>
+      <div>
+        <Button
+          variant="ghost"
+          size="sm"
+          render={
+            <Link to="/portal">
+              <ArrowLeft aria-hidden="true" />
+              All invoices
+            </Link>
+          }
+        />
+      </div>
+      <PageHeader
+        title={`Invoice for ${invoice.period}`}
+        description={`${invoice.roomName}, ${invoice.propertyName}`}
+        action={
+          <div>
+            <StatusBadge status={invoice.status} size="lg" />
+          </div>
+        }
+      />
+
+      <Card>
+        <CardPanel className="p-5">
+          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {totals.map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-xs text-muted-foreground">{label}</dt>
+                <dd className="font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardPanel>
+      </Card>
+
+      <Card>
+        <CardPanel className="p-5">
+          <CardTitle className="mb-3 text-base">Charges</CardTitle>
+          <ul className="divide-y text-sm">
+            {markCancelled(lineItems).map((item) => (
+              <li
+                key={item.id}
+                className={cn(
+                  'flex justify-between gap-4 py-3 first:pt-0 last:pb-0',
+                  item.cancelled && 'text-muted-foreground',
+                )}
+              >
+                <span>
+                  <span className={cn(item.cancelled && 'line-through')}>
+                    {item.description}
+                  </span>
+                  {item.cancelled && ' (cancelled)'}
+                </span>
+                <span
+                  className={cn(
+                    'shrink-0 font-semibold tabular-nums',
+                    item.cancelled && 'line-through',
+                  )}
+                >
+                  {formatNpr(item.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardPanel>
+      </Card>
+
+      <Card>
+        <CardPanel className="p-5">
+          <CardTitle className="mb-3 text-base">Payments</CardTitle>
+          <TenantPayments payments={payments} />
+        </CardPanel>
+      </Card>
+
+      <p className="text-sm text-muted-foreground">
+        Something wrong? Contact {invoice.landlordName}:{' '}
+        {[invoice.landlordPhone, invoice.landlordEmail]
+          .filter(Boolean)
+          .join(', ')}
+      </p>
+    </>
+  )
+}

@@ -49,6 +49,8 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Tenants     │ `getTenants`             │ GET     │ landlordAuth         │ None           │
 │ Tenants     │ `createTenant`           │ POST    │ landlordAuth         │ createTenant   │
 │ Tenants     │ `updateTenant`           │ POST    │ landlordAuth         │ updateTenant   │
+│ Tenants     │ `createTenantInviteFn`   │ POST    │ landlordAuth         │ createInvite   │
+│ Tenants     │ `removeTenantAccessFn`   │ POST    │ landlordAuth         │ removeAccess   │
 │ Leases      │ `getLeases`              │ GET     │ landlordAuth         │ None           │
 │ Leases      │ `createLease`            │ POST    │ landlordAuth         │ createLease    │
 │ Leases      │ `endLease`               │ POST    │ landlordAuth         │ `z.object`     │
@@ -61,6 +63,11 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Payments    │ `recordPaymentFn`        │ POST    │ landlordAuth         │ recordPayment  │
 │ Payments    │ `verifyPaymentFn`        │ POST    │ landlordAuth         │ verifyPayment  │
 │ Payments    │ `cancelPaymentFn`        │ POST    │ landlordAuth         │ cancelPayment  │
+│ Portal      │ `getInviteFn`            │ POST    │ Public (token)       │ None           │
+│ Portal      │ `acceptInviteFn`         │ POST    │ Public (token)       │ acceptInvite   │
+│ Portal      │ `checkTenantAuth`        │ GET     │ Public               │ None           │
+│ Portal      │ `getPortalOverviewFn`    │ GET     │ tenantAuth           │ None           │
+│ Portal      │ `getPortalInvoiceFn`     │ GET     │ tenantAuth           │ None           │
 └─────────────┴──────────────────────────┴─────────┴──────────────────────┴────────────────┘
 ```
 
@@ -620,6 +627,19 @@ Records a cash or bank transfer payment the landlord has already received, and u
 - **Side Effects**:
   - Inserts payment row (`status = 'confirmed'`, with the chosen `method`).
   - Calls `recalculateInvoiceStatus(tx, invoice.id)` inside transaction.
+
+---
+
+### 2.8 Tenant Portal Domain (`src/server/portal.functions.ts`)
+
+A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which returns a secret token for `/invite/<token>`. The token works once, expires after 7 days, and only its SHA-256 hash is stored. `removeTenantAccessFn` (`tenantId`) ends access and cancels an unused invite.
+
+- **`getInviteFn`** (`token`): describes the invite, or returns `null` if it is invalid or expired.
+- **`acceptInviteFn`** (`token`, optional `password`): links the signed-in user, or creates a login when a password is given. The signed-in email must be the invited one.
+- **`getPortalOverviewFn`**: the tenant's invoices and payments.
+- **`getPortalInvoiceFn`** (`id`): one invoice with its charges and payments. Throws `'Invoice not found'` for anyone else's invoice.
+
+`tenantAuthMiddleware` injects `tenantIds`, the tenant records linked to the login. Every portal query filters by them.
 
 ---
 

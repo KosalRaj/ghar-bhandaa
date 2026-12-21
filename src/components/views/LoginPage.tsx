@@ -63,7 +63,7 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="Sign in to your account"
-      description="Enter your details to open the landlord portal."
+      description="Enter your details to open your portal."
       shaking={isShaking}
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">

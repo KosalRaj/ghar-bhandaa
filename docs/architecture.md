@@ -272,6 +272,7 @@ erDiagram
         text email "UK with landlord_id"
         text phone
         text notes
+        text user_id FK "set when an invite is accepted"
         text created_at "ISO-8601 string"
     }
 

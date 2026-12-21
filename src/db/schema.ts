@@ -242,14 +242,34 @@ export const tenants = sqliteTable(
     phone: text('phone'),
     /** Internal notes regarding the tenant */
     notes: text('notes'),
+    /** Login that can see this tenant's invoices; null until an invite is accepted */
+    userId: text('user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
     /** Creation timestamp (ISO-8601 string) */
     createdAt: text('created_at').notNull(),
   },
   (table) => [
     index('tenants_landlord_idx').on(table.landlordId),
+    index('tenants_user_idx').on(table.userId),
     uniqueIndex('tenants_landlord_email_idx').on(table.landlordId, table.email),
   ],
 )
+
+/**
+ * Tenant Invites Table.
+ * Unused portal invites, at most one per tenant. A row is deleted once its link is used.
+ */
+export const tenantInvites = sqliteTable('tenant_invites', {
+  /** Tenant the invite is for */
+  tenantId: text('tenant_id')
+    .primaryKey()
+    .references(() => tenants.id, { onDelete: 'cascade' }),
+  /** SHA-256 hash of the secret token in the link */
+  tokenHash: text('token_hash').notNull().unique(),
+  /** Expiry timestamp (UTC ISO-8601 string) */
+  expiresAt: text('expires_at').notNull(),
+})
 
 /**
  * Leases Table.

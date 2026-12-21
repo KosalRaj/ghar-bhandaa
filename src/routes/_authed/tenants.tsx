@@ -5,6 +5,7 @@ import {
   createTenant,
   updateTenant,
 } from '#/server/tenants.functions'
+import { PortalAccessDialog } from '#/components/portal/PortalAccessDialog'
 import {
   PageHeader,
   RegistryFrame,
@@ -255,15 +256,18 @@ function TenantsPage() {
                   {tenant.notes || '—'}
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={`Edit ${tenant.name}`}
-                    onClick={() => startEdit(tenant)}
-                  >
-                    <Pencil aria-hidden="true" />
-                    Edit
-                  </Button>
+                  <div className="flex justify-end gap-2">
+                    <PortalAccessDialog tenant={tenant} />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${tenant.name}`}
+                      onClick={() => startEdit(tenant)}
+                    >
+                      <Pencil aria-hidden="true" />
+                      Edit
+                    </Button>
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
