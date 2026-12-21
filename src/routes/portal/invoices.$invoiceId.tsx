@@ -44,6 +44,12 @@ function PortalInvoice() {
     { label: 'Due date', value: invoice.dueDate },
   ]
 
+  const bankDetails = [
+    { label: 'Bank', value: invoice.bankName },
+    { label: 'Account holder', value: invoice.bankAccountName },
+    { label: 'Account number', value: invoice.bankAccountNumber },
+  ]
+
   return (
     <>
       <div>
@@ -78,6 +84,23 @@ function PortalInvoice() {
               </div>
             ))}
           </dl>
+          {owed > pending && invoice.bankAccountNumber && (
+            <div className="border-t pt-5">
+              <h2 className="mb-3 text-sm font-semibold">
+                Pay by bank transfer to
+              </h2>
+              <dl className="grid gap-3 sm:grid-cols-3">
+                {bankDetails.map(({ label, value }) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="text-sm font-medium break-words select-all">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
           {pending > 0 && (
             <p className="text-sm text-muted-foreground">
               {formatNpr(pending)} is waiting for {invoice.landlordName} to

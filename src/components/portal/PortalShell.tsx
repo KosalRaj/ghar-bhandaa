@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   Users,
 } from 'lucide-react'
 import ThemeToggle from '#/components/ThemeToggle'
@@ -68,6 +69,10 @@ const NAV_GROUPS = [
       { to: '/tenants', label: 'Tenants', icon: Users },
       { to: '/leases', label: 'Leases', icon: FileSignature },
     ],
+  },
+  {
+    label: 'Account',
+    items: [{ to: '/settings', label: 'Settings', icon: Settings }],
   },
 ] as const
 

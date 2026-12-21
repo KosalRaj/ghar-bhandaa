@@ -170,6 +170,7 @@ const paymentColumns = {
   >`COALESCE(${payments.gatewayRef}, ${payments.bankRef})`,
   createdAt: payments.createdAt,
   confirmedAt: payments.confirmedAt,
+  rejectionReason: payments.rejectionReason,
 }
 
 /** Invoices and payments for the given tenants, newest first. */
@@ -230,6 +231,9 @@ export async function getPortalInvoice(
       landlordName: landlords.name,
       landlordEmail: landlords.email,
       landlordPhone: landlords.phone,
+      bankName: landlords.bankName,
+      bankAccountName: landlords.bankAccountName,
+      bankAccountNumber: landlords.bankAccountNumber,
     })
     .from(invoices)
     .innerJoin(leases, eq(invoices.leaseId, leases.id))
@@ -294,7 +298,7 @@ export async function submitTransfer(
     .insert(payments)
     .select(
       sql`SELECT ${id}, landlord_id, id, tenant_id, ${amount}, 'bank_transfer',
-          'pending_verification', NULL, ${input.bankRef}, NULL,
+          'pending_verification', NULL, ${input.bankRef}, NULL, NULL,
           ${getCurrentDateTimeInKathmandu()}, NULL
         FROM invoices
         WHERE ${isOwnInvoice} AND ${amount} > 0 AND ${amount} <= ${available}`,

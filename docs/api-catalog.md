@@ -63,6 +63,8 @@ This document provides a comprehensive reference of all server functions, RPC in
 │ Payments    │ `recordPaymentFn`        │ POST    │ landlordAuth         │ recordPayment  │
 │ Payments    │ `verifyPaymentFn`        │ POST    │ landlordAuth         │ verifyPayment  │
 │ Payments    │ `cancelPaymentFn`        │ POST    │ landlordAuth         │ cancelPayment  │
+│ Settings    │ `getBankDetailsFn`       │ GET     │ landlordAuth         │ None           │
+│ Settings    │ `updateBankDetailsFn`    │ POST    │ landlordAuth         │ updateBank     │
 │ Portal      │ `getInviteFn`            │ POST    │ Public (token)       │ None           │
 │ Portal      │ `acceptInviteFn`         │ POST    │ Public (token)       │ acceptInvite   │
 │ Portal      │ `checkTenantAuth`        │ GET     │ Public               │ None           │
@@ -596,7 +598,7 @@ Approves or rejects a payment in `pending_verification`, then recalculates the i
 
 - **Method**: `POST`
 - **Authorization**: `landlordAuthMiddleware`
-- **Input Schema (`verifyPaymentSchema`)**: `paymentId` and `decision` (`'approve' | 'reject'`).
+- **Input Schema (`verifyPaymentSchema`)**: `paymentId`, `decision` (`'approve' | 'reject'`), and an optional `reason` for rejecting, which the tenant sees.
 - **Return Type**: `Promise<string>` (new invoice status)
 - **Error Modes**: Throws if the payment is missing or belongs to another landlord, was already decided, or would exceed the invoice's remaining balance.
 
@@ -642,6 +644,12 @@ A landlord creates an invite with `createTenantInviteFn` (`tenantId`), which ret
 - **`submitTransferFn`** (`invoiceId`, `amountNpr`, `bankRef`): reports a bank transfer as `pending_verification`. Throws if it exceeds the balance left after confirmed and pending payments.
 
 `tenantAuthMiddleware` injects `tenantIds`, the tenant records linked to the login. Every portal query filters by them.
+
+---
+
+### 2.9 Settings Domain (`src/server/landlords.functions.ts`)
+
+`getBankDetailsFn` and `updateBankDetailsFn` read and save the bank account (`bankName`, `bankAccountName`, `bankAccountNumber`) that the landlord's tenants see on invoices they still owe. Either all three fields are filled in or all are empty.
 
 ---
 

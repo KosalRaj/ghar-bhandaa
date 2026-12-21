@@ -17,6 +17,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as PortalIndexRouteImport } from './routes/portal/index'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as AuthedTenantsRouteImport } from './routes/_authed/tenants'
+import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
 import { Route as AuthedRoomsRouteImport } from './routes/_authed/rooms'
 import { Route as AuthedPropertiesRouteImport } from './routes/_authed/properties'
 import { Route as AuthedLeasesRouteImport } from './routes/_authed/leases'
@@ -64,6 +65,11 @@ const AuthedTenantsRoute = AuthedTenantsRouteImport.update({
   path: '/tenants',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedSettingsRoute = AuthedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedRoomsRoute = AuthedRoomsRouteImport.update({
   id: '/rooms',
   path: '/rooms',
@@ -109,6 +115,7 @@ export interface FileRoutesByFullPath {
   '/leases': typeof AuthedLeasesRoute
   '/properties': typeof AuthedPropertiesRoute
   '/rooms': typeof AuthedRoomsRoute
+  '/settings': typeof AuthedSettingsRoute
   '/tenants': typeof AuthedTenantsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/portal/': typeof PortalIndexRoute
@@ -124,6 +131,7 @@ export interface FileRoutesByTo {
   '/leases': typeof AuthedLeasesRoute
   '/properties': typeof AuthedPropertiesRoute
   '/rooms': typeof AuthedRoomsRoute
+  '/settings': typeof AuthedSettingsRoute
   '/tenants': typeof AuthedTenantsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/portal': typeof PortalIndexRoute
@@ -142,6 +150,7 @@ export interface FileRoutesById {
   '/_authed/leases': typeof AuthedLeasesRoute
   '/_authed/properties': typeof AuthedPropertiesRoute
   '/_authed/rooms': typeof AuthedRoomsRoute
+  '/_authed/settings': typeof AuthedSettingsRoute
   '/_authed/tenants': typeof AuthedTenantsRoute
   '/invite/$token': typeof InviteTokenRoute
   '/portal/': typeof PortalIndexRoute
@@ -160,6 +169,7 @@ export interface FileRouteTypes {
     | '/leases'
     | '/properties'
     | '/rooms'
+    | '/settings'
     | '/tenants'
     | '/invite/$token'
     | '/portal/'
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/leases'
     | '/properties'
     | '/rooms'
+    | '/settings'
     | '/tenants'
     | '/invite/$token'
     | '/portal'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/_authed/leases'
     | '/_authed/properties'
     | '/_authed/rooms'
+    | '/_authed/settings'
     | '/_authed/tenants'
     | '/invite/$token'
     | '/portal/'
@@ -268,6 +280,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedTenantsRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/settings': {
+      id: '/_authed/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthedSettingsRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/rooms': {
       id: '/_authed/rooms'
       path: '/rooms'
@@ -325,6 +344,7 @@ interface AuthedRouteChildren {
   AuthedLeasesRoute: typeof AuthedLeasesRoute
   AuthedPropertiesRoute: typeof AuthedPropertiesRoute
   AuthedRoomsRoute: typeof AuthedRoomsRoute
+  AuthedSettingsRoute: typeof AuthedSettingsRoute
   AuthedTenantsRoute: typeof AuthedTenantsRoute
   AuthedInvoicesInvoiceIdRoute: typeof AuthedInvoicesInvoiceIdRoute
 }
@@ -334,6 +354,7 @@ const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedLeasesRoute: AuthedLeasesRoute,
   AuthedPropertiesRoute: AuthedPropertiesRoute,
   AuthedRoomsRoute: AuthedRoomsRoute,
+  AuthedSettingsRoute: AuthedSettingsRoute,
   AuthedTenantsRoute: AuthedTenantsRoute,
   AuthedInvoicesInvoiceIdRoute: AuthedInvoicesInvoiceIdRoute,
 }

@@ -243,6 +243,9 @@ erDiagram
         text email UK
         text name
         text phone
+        text bank_name
+        text bank_account_name
+        text bank_account_number
         text created_at "ISO-8601 string"
     }
 
@@ -321,6 +324,7 @@ erDiagram
         text status "initiated | pending_verification | confirmed | rejected | failed"
         text gateway_ref UK
         text bank_ref
+        text rejection_reason
         text proof_object_key "R2 bucket key"
         text created_at "ISO-8601 string"
         text confirmed_at "ISO-8601 string"

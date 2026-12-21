@@ -372,7 +372,7 @@ function InvoiceDetailsPage() {
                 markCancelled(payments).map((p) => (
                   <div
                     key={p.id}
-                    className="flex justify-between items-start text-xs border-b pb-3 last:border-0"
+                    className="flex justify-between items-start gap-3 text-xs border-b pb-3 last:border-0"
                   >
                     <div>
                       <div className="font-semibold capitalize flex items-center gap-1.5">
@@ -388,6 +388,11 @@ function InvoiceDetailsPage() {
                           Ref: {p.gatewayRef || p.bankRef}
                         </div>
                       )}
+                      {p.rejectionReason && (
+                        <div className="mt-0.5">
+                          Reason: {p.rejectionReason}
+                        </div>
+                      )}
                       {p.status === 'pending_verification' && (
                         <div className="mt-3">
                           <VerifyTransferActions
@@ -397,7 +402,7 @@ function InvoiceDetailsPage() {
                         </div>
                       )}
                     </div>
-                    <div className="flex items-start gap-1">
+                    <div className="flex shrink-0 items-start gap-1">
                       <div className="text-right">
                         <div
                           className={cn(

@@ -48,7 +48,13 @@ export const verifyPaymentFn = createServerFn({ method: 'POST' })
   .inputValidator(verifyPaymentSchema)
   .handler(async ({ data, context }) => {
     const { db, landlordId } = context
-    return await verifyPayment(db, landlordId, data.paymentId, data.decision)
+    return await verifyPayment(
+      db,
+      landlordId,
+      data.paymentId,
+      data.decision,
+      data.reason,
+    )
   })
 
 /**

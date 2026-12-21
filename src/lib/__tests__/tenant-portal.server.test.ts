@@ -9,10 +9,11 @@ import {
   it,
   vi,
 } from 'vitest'
-import { like } from 'drizzle-orm'
+import { eq, like } from 'drizzle-orm'
 import { getPlatformProxy } from 'wrangler'
 import { getDB } from '#/db/index'
 import * as schema from '#/db/schema'
+import { bankDetailsSchema } from '#/schemas/landlords'
 import { verifyPayment } from '../payments.server'
 import {
   acceptTenantInvite,
@@ -229,6 +230,18 @@ describe('tenant portal queries', () => {
     )
   })
 
+  it("shows the bank account of the invoice's own landlord", async () => {
+    await db
+      .update(schema.landlords)
+      .set({ bankName: 'B', bankAccountName: 'N', bankAccountNumber: '001' })
+      .where(eq(schema.landlords.id, 'landlord1'))
+    const ids = ['tenant1', 'tenant2']
+    const first = await getPortalInvoice(db, ids, 'invoice1')
+    expect(first.invoice.bankAccountNumber).toBe('001')
+    const second = await getPortalInvoice(db, ids, 'invoice2')
+    expect(second.invoice.bankAccountNumber).toBeNull()
+  })
+
   it("does not expose the landlord's private notes", async () => {
     const detail = await getPortalInvoice(db, ['tenant1'], 'invoice1')
     expect(detail.invoice.landlordName).toBe('Landlord 1')
@@ -268,6 +281,7 @@ describe('submitTransfer', () => {
         status: 'pending_verification',
         bankRef: 'REF-1',
         gatewayRef: null,
+        rejectionReason: null,
         proofObjectKey: null,
         confirmedAt: null,
       },
@@ -289,6 +303,16 @@ describe('submitTransfer', () => {
     )
   })
 
+  it('shows the tenant why a transfer was rejected', async () => {
+    const id = await submitTransfer(db, ['tenant1'], transfer(600))
+    await verifyPayment(db, 'landlord1', id, 'reject', 'Not in my statement')
+    const detail = await getPortalInvoice(db, ['tenant1'], 'invoice1')
+    expect(detail.payments.find((p) => p.id === id)).toMatchObject({
+      status: 'rejected',
+      rejectionReason: 'Not in my statement',
+    })
+  })
+
   it('accepts only one of two identical submissions', async () => {
     const results = await Promise.allSettled([
       submitTransfer(db, ['tenant1'], transfer(600)),
@@ -308,5 +332,23 @@ describe('submitTransfer', () => {
       )
     }
     expect(await submitted()).toEqual([])
+  })
+})
+
+describe('bankDetailsSchema', () => {
+  const details = {
+    bankName: 'Bank',
+    bankAccountName: 'Name',
+    bankAccountNumber: '001',
+  }
+
+  it('needs all fields or none', () => {
+    const empty = { bankName: '', bankAccountName: ' ', bankAccountNumber: '' }
+    expect(bankDetailsSchema.safeParse(details).success).toBe(true)
+    expect(bankDetailsSchema.safeParse(empty).success).toBe(true)
+    for (const key of Object.keys(details)) {
+      const partial = { ...details, [key]: ' ' }
+      expect(bankDetailsSchema.safeParse(partial).success).toBe(false)
+    }
   })
 })

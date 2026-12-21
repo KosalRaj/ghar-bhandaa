@@ -13,6 +13,7 @@ interface TenantPayment {
   reference: string | null
   createdAt: string
   confirmedAt: string | null
+  rejectionReason: string | null
   /** Set when the list spans several invoices. */
   invoiceId?: string
   period?: string
@@ -58,8 +59,13 @@ export function TenantPayments({ payments }: { payments: TenantPayment[] }) {
               {formatDateInKathmandu(payment.confirmedAt ?? payment.createdAt)}
               {payment.reference && `, ref ${payment.reference}`}
             </div>
+            {payment.rejectionReason && (
+              <div className="mt-1 text-xs">
+                Reason: {payment.rejectionReason}
+              </div>
+            )}
           </div>
-          <div className="flex flex-col items-end gap-1">
+          <div className="flex shrink-0 flex-col items-end gap-1">
             <span
               className={cn(
                 'text-sm font-semibold tabular-nums',

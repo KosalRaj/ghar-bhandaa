@@ -14,6 +14,8 @@ import {
   AlertDialogTitle,
 } from '#/components/ui/alert-dialog'
 import { Button } from '#/components/ui/button'
+import { Field, FieldLabel } from '#/components/ui/field'
+import { Input } from '#/components/ui/input'
 import { toastManager } from '#/components/ui/toast'
 
 type Decision = 'approve' | 'reject'
@@ -30,6 +32,7 @@ export function VerifyTransferActions({
   const [open, setOpen] = useState(false)
   // Kept after closing, so the text does not change while the dialog fades out.
   const [decision, setDecision] = useState<Decision>('approve')
+  const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -38,6 +41,7 @@ export function VerifyTransferActions({
 
   const ask = (next: Decision) => {
     setDecision(next)
+    setReason('')
     setError(null)
     setOpen(true)
   }
@@ -46,7 +50,13 @@ export function VerifyTransferActions({
     setError(null)
     setSubmitting(true)
     try {
-      await verifyPaymentFn({ data: { paymentId: payment.id, decision } })
+      await verifyPaymentFn({
+        data: {
+          paymentId: payment.id,
+          decision,
+          reason: approving ? undefined : reason,
+        },
+      })
       setOpen(false)
       toastManager.add({
         type: 'success',
@@ -79,9 +89,22 @@ export function VerifyTransferActions({
             <AlertDialogDescription>
               {approving
                 ? `Check that ${amount} from ${tenantName} has reached your bank account. It will then count towards the invoice.`
-                : `${amount} from ${tenantName} will not count towards the invoice, and this cannot be undone. The tenant is not notified.`}
+                : `${amount} from ${tenantName} will not count towards the invoice, and this cannot be undone. The tenant can see it in the portal, but is not notified.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {!approving && (
+            <div className="px-6 pb-4">
+              <Field>
+                <FieldLabel>Reason for the Tenant (optional)</FieldLabel>
+                <Input
+                  type="text"
+                  maxLength={200}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
           {error && (
             <div className="px-6 pb-4">
               <Alert variant="error">

@@ -135,6 +135,7 @@ export async function recordPayment(
  * @param landlordId - UUID of the authenticated landlord.
  * @param paymentId - UUID of the payment.
  * @param decision - `'approve'` confirms the payment; `'reject'` leaves it out of the balance.
+ * @param reason - Why it was rejected, shown to the tenant. Ignored when approving.
  * @returns The invoice's new status.
  * @throws Error if the payment does not exist or does not belong to `landlordId`.
  * @throws Error if the payment has already been approved or rejected.
@@ -149,6 +150,7 @@ export async function verifyPayment(
   landlordId: string,
   paymentId: string,
   decision: 'approve' | 'reject',
+  reason?: string,
 ): Promise<string> {
   const payment = await db.query.payments.findFirst({
     where: and(eq(payments.id, paymentId), eq(payments.landlordId, landlordId)),
@@ -181,7 +183,7 @@ export async function verifyPayment(
           .returning({ id: payments.id })
       : await db
           .update(payments)
-          .set({ status: 'rejected' })
+          .set({ status: 'rejected', rejectionReason: reason || null })
           .where(isPending)
           .returning({ id: payments.id })
 

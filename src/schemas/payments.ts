@@ -47,6 +47,12 @@ export const verifyPaymentSchema = z.object({
   paymentId: z.string().min(1, 'Payment is required'),
   /** Outcome of the landlord's check */
   decision: z.enum(['approve', 'reject']),
+  /** Why it was rejected, shown to the tenant */
+  reason: z
+    .string()
+    .trim()
+    .max(200, 'Reason cannot exceed 200 characters')
+    .optional(),
 })
 
 /** Validation schema for cancelling a recorded payment. */

@@ -155,6 +155,10 @@ export const landlords = sqliteTable('landlords', {
   name: text('name').notNull(),
   /** Contact phone number */
   phone: text('phone'),
+  /** Bank account tenants pay into; all three are set together */
+  bankName: text('bank_name'),
+  bankAccountName: text('bank_account_name'),
+  bankAccountNumber: text('bank_account_number'),
   /** Creation timestamp (ISO-8601 string) */
   createdAt: text('created_at').notNull(),
 })
@@ -424,6 +428,8 @@ export const payments = sqliteTable(
     gatewayRef: text('gateway_ref'),
     /** Reference number / remark typed by tenant for manual bank transfers */
     bankRef: text('bank_ref'),
+    /** Landlord's reason for rejecting a transfer, shown to the tenant */
+    rejectionReason: text('rejection_reason'),
     /** Cloudflare R2 object key pointing to uploaded payment screenshot / voucher */
     proofObjectKey: text('proof_object_key'),
     /** Creation timestamp (ISO-8601 string) */
